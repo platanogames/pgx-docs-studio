@@ -1,0 +1,68 @@
+{# Recursive navigation node for sidebar tree #}
+{% if node.children and node.module %}
+{# Mixed node: has both direct chapters and child folders #}
+<div class="tree-folder tree-module" data-slug="{{ node.slug }}" style="padding-left: {{ depth * 16 }}px">
+    <button class="tree-folder-toggle tree-module-toggle" onclick="toggleFolder(this)">
+        <span class="toggle-arrow">▸</span>
+        <span class="module-icon">📁</span>
+        <span class="module-title">{{ node.name }}</span>
+        <span class="module-count">{{ node.chapter_count }}</span>
+    </button>
+    <div class="tree-folder-children">
+        {# Direct chapters from this node's module #}
+        <ul class="tree-chapters">
+            {% for chapter in node.module.chapters %}
+            <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
+                <a href="/docs/{{ chapter.doc_id }}" style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
+                    <span class="chapter-icon">📄</span>
+                    {{ chapter.title }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {# Child folders #}
+        {% for child in node.children %}
+            {% with node=child, depth=depth+1 %}
+                {% include "partials/nav_node.html" %}
+            {% endwith %}
+        {% endfor %}
+    </div>
+</div>
+{% elif node.children %}
+{# Folder node: only has child folders, no direct chapters #}
+<div class="tree-folder" data-slug="{{ node.slug }}" style="padding-left: {{ depth * 16 }}px">
+    <button class="tree-folder-toggle" onclick="toggleFolder(this)">
+        <span class="toggle-arrow">▸</span>
+        <span class="module-icon">📁</span>
+        <span class="module-title">{{ node.name }}</span>
+        <span class="module-count">{{ node.chapter_count }}</span>
+    </button>
+    <div class="tree-folder-children">
+        {% for child in node.children %}
+            {% with node=child, depth=depth+1 %}
+                {% include "partials/nav_node.html" %}
+            {% endwith %}
+        {% endfor %}
+    </div>
+</div>
+{% elif node.module %}
+{# Leaf module node: has chapters but no child folders #}
+<div class="tree-module" data-slug="{{ node.slug }}" style="padding-left: {{ depth * 16 }}px">
+    <button class="tree-module-toggle" onclick="toggleFolder(this)">
+        <span class="toggle-arrow">▸</span>
+        <span class="module-icon">📄</span>
+        <span class="module-title">{{ node.name }}</span>
+        <span class="module-count">{{ node.module.chapters|length }}</span>
+    </button>
+    <ul class="tree-chapters">
+        {% for chapter in node.module.chapters %}
+        <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
+            <a href="/docs/{{ chapter.doc_id }}" style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
+                <span class="chapter-icon">📄</span>
+                {{ chapter.title }}
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

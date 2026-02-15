@@ -45,13 +45,13 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 # ---------------------------------------------------------------------------
 # Services
 # ---------------------------------------------------------------------------
-registry = DocRegistry(settings.resolved_doc_roots)
+registry = DocRegistry(settings.resolved_doc_roots, settings.ignored_paths)
 loader = DocLoader()
 diagram_renderer = DiagramRenderer(settings.resolved_cache_dir)
 renderer = Renderer(registry, diagram_renderer=diagram_renderer)
 search_index = SearchIndex(settings.resolved_cache_dir / "search.db")
 validator = Validator()
-watcher = DocWatcher(settings.resolved_doc_roots)
+watcher = DocWatcher(settings.resolved_doc_roots, settings.ignored_paths)
 
 
 def _build_search_index() -> None:
@@ -127,6 +127,7 @@ async def home(request: Request):
         "request": request,
         "title": settings.app_title,
         "modules": registry.all_modules,
+        "nav_tree": registry.nav_tree,
         "active_doc_id": None,
     })
 
@@ -142,6 +143,7 @@ async def view_doc(request: Request, module_id: str, chapter_id: str):
             "request": request,
             "title": "Not Found",
             "modules": registry.all_modules,
+            "nav_tree": registry.nav_tree,
             "active_doc_id": doc_id,
             "doc": None,
             "content_html": "<p class='error'>Document not found.</p>",
@@ -161,6 +163,7 @@ async def view_doc(request: Request, module_id: str, chapter_id: str):
         "request": request,
         "title": doc.title if doc else "Untitled",
         "modules": registry.all_modules,
+        "nav_tree": registry.nav_tree,
         "active_doc_id": doc_id,
         "doc": doc,
         "content_html": content_html,
@@ -180,6 +183,7 @@ async def search_page(request: Request, q: str = "", module: str = ""):
         "request": request,
         "title": f"Search: {q}" if q else "Search",
         "modules": registry.all_modules,
+        "nav_tree": registry.nav_tree,
         "active_doc_id": None,
         "query": q,
         "active_module": module,
@@ -197,6 +201,7 @@ async def validate_page(request: Request):
         "request": request,
         "title": "Validation",
         "modules": registry.all_modules,
+        "nav_tree": registry.nav_tree,
         "active_doc_id": None,
         "report": report,
     })

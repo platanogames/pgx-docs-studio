@@ -42,6 +42,23 @@ class DocRecord:
 
 
 @dataclass
+class NavNode:
+    """Hierarchical navigation node for the sidebar tree."""
+    name: str                           # Display name, e.g. "Brain"
+    slug: str                           # Unique path, e.g. "pgx_core/brain"
+    children: list[NavNode] = field(default_factory=list)
+    module: ModuleInfo | None = None    # Set if this folder has direct .md chapters
+
+    @property
+    def chapter_count(self) -> int:
+        """Total chapters in this node and all descendants."""
+        count = len(self.module.chapters) if self.module else 0
+        for child in self.children:
+            count += child.chapter_count
+        return count
+
+
+@dataclass
 class DocTree:
     """Full navigation tree: root → modules → chapters."""
     id: str

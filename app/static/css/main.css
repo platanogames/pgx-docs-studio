@@ -37,7 +37,7 @@
     --shadow-lg:     0 4px 20px rgba(0, 0, 0, 0.5);
 
     --sidebar-width: 270px;
-    --toc-width:     200px;
+    --toc-width:     260px;
     --header-height: 0px;
     --radius:        6px;
     --radius-sm:     4px;
@@ -331,6 +331,143 @@ a:hover { color: var(--accent-hover); }
     opacity: 0.6;
 }
 
+/* Tree folder (hierarchical nodes) */
+.tree-folder {
+    margin-bottom: 2px;
+}
+
+.tree-folder-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    text-align: left;
+    transition: background 0.1s, color 0.1s;
+}
+.tree-folder-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.tree-folder-children {
+    display: none;
+}
+
+.tree-folder.expanded > .tree-folder-children,
+.tree-module.expanded > .tree-folder-children {
+    display: block;
+}
+
+.tree-folder.expanded > .tree-folder-toggle .toggle-arrow,
+.tree-folder.expanded > .tree-module-toggle .toggle-arrow {
+    transform: rotate(90deg);
+}
+
+/* Bookmarks panel */
+.sidebar-bookmarks {
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 4px 0;
+}
+
+.sidebar-bookmarks-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    text-align: left;
+    transition: background 0.1s, color 0.1s;
+}
+.sidebar-bookmarks-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.sidebar-bookmarks.expanded .sidebar-bookmarks-toggle .toggle-arrow {
+    transform: rotate(90deg);
+}
+
+.bookmark-list {
+    list-style: none;
+    display: none;
+}
+
+.sidebar-bookmarks.expanded .bookmark-list {
+    display: block;
+}
+
+.bookmark-item {
+    display: flex;
+    align-items: center;
+    padding: 4px 16px 4px 36px;
+}
+
+.bookmark-item a {
+    flex: 1;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    transition: color 0.1s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.bookmark-item a:hover {
+    color: var(--accent);
+}
+
+.bookmark-remove {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    padding: 2px 4px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity 0.1s, color 0.1s;
+    flex-shrink: 0;
+}
+.bookmark-item:hover .bookmark-remove {
+    opacity: 1;
+}
+.bookmark-remove:hover {
+    color: var(--error);
+}
+
+/* Bookmark button in breadcrumb */
+.btn-bookmark {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    transition: color 0.15s;
+    margin-left: 4px;
+}
+.btn-bookmark:hover {
+    color: var(--warning);
+}
+.btn-bookmark.bookmarked {
+    color: var(--warning);
+}
+
 /* Sidebar actions */
 .sidebar-actions {
     padding: 8px 12px;
@@ -392,7 +529,7 @@ a:hover { color: var(--accent-hover); }
 
 /* ---------- Doc View ---------- */
 .doc-view {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
     padding: 24px 40px 80px;
 }
@@ -414,7 +551,7 @@ a:hover { color: var(--accent-hover); }
 /* Doc layout: content + TOC */
 .doc-layout {
     display: flex;
-    gap: 40px;
+    gap: 32px;
 }
 
 .doc-content {
@@ -461,6 +598,7 @@ a:hover { color: var(--accent-hover); }
     display: block;
     padding: 2px 0;
     transition: color 0.15s;
+    word-break: break-word;
 }
 .toc li a:hover {
     color: var(--accent);

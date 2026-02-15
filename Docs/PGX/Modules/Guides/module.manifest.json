@@ -1,0 +1,17 @@
+{
+    "id": "guides",
+    "title": "Guides",
+    "order": 99,
+    "chapters": [
+        {
+            "id": "authoring",
+            "title": "Authoring Guide",
+            "file": "AUTHORING_GUIDE.md"
+        },
+        {
+            "id": "diagrams",
+            "title": "Diagram Guide",
+            "file": "DIAGRAM_GUIDE.md"
+        }
+    ]
+}

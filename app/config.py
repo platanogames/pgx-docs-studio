@@ -16,8 +16,11 @@ class Settings(BaseSettings):
 
     # Server
     host: str = "127.0.0.1"
-    port: int = 8000
+    port: int = 8080
     debug: bool = True
+
+    # Ignored paths (folder names to skip during scan/watch)
+    ignored_paths: list[str] = ["__pycache__", ".git", ".venv", "node_modules"]
 
     # Security
     allow_external_links: bool = False
@@ -44,7 +47,7 @@ class Settings(BaseSettings):
         p.mkdir(parents=True, exist_ok=True)
         return p.resolve()
 
-    model_config = {"env_prefix": "PGXDOCS_"}
+    model_config = {"env_prefix": "PGXDOCS_", "env_file": ".env"}
 
 
 settings = Settings()

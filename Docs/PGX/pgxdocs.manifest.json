@@ -6,6 +6,7 @@
     "modules": [
         "Core",
         "GameFlow",
-        "Audio"
+        "Audio",
+        "Guides"
     ]
 }

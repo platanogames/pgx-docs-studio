@@ -16,6 +16,13 @@
                 <span class="breadcrumb-current">{{ item.label }}</span>
             {% endif %}
         {% endfor %}
+        {% if active_doc_id and doc %}
+        <button class="btn-bookmark" id="btn-bookmark"
+                data-doc-id="{{ active_doc_id }}"
+                data-doc-title="{{ doc.title }}"
+                onclick="toggleBookmark(this.dataset.docId, this.dataset.docTitle)"
+                title="Marcar/Desmarcar">☆</button>
+        {% endif %}
     </nav>
 
     <div class="doc-layout">

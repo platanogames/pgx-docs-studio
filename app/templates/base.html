@@ -26,26 +26,22 @@
                 <kbd class="search-kbd">Ctrl+K</kbd>
             </form>
 
+            <!-- Bookmarks -->
+            <div class="sidebar-bookmarks" id="bookmarks-panel" style="display:none">
+                <button class="sidebar-bookmarks-toggle" onclick="toggleBookmarksPanel()">
+                    <span class="toggle-arrow">▸</span>
+                    <span class="module-icon">★</span>
+                    <span class="module-title">Marcadores</span>
+                    <span class="module-count" id="bookmarks-count">0</span>
+                </button>
+                <ul class="bookmark-list" id="bookmark-list"></ul>
+            </div>
+
             <nav class="sidebar-tree">
-                {% for module in modules %}
-                <div class="tree-module{% if active_doc_id and active_doc_id.startswith(module.id) %} expanded{% endif %}">
-                    <button class="tree-module-toggle" onclick="toggleModule(this)">
-                        <span class="toggle-arrow">▸</span>
-                        <span class="module-icon">📁</span>
-                        <span class="module-title">{{ module.title }}</span>
-                        <span class="module-count">{{ module.chapters|length }}</span>
-                    </button>
-                    <ul class="tree-chapters">
-                        {% for chapter in module.chapters %}
-                        <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
-                            <a href="/docs/{{ chapter.doc_id }}">
-                                <span class="chapter-icon">📄</span>
-                                {{ chapter.title }}
-                            </a>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
+                {% for node in nav_tree %}
+                    {% with depth=0 %}
+                        {% include "partials/nav_node.html" %}
+                    {% endwith %}
                 {% endfor %}
             </nav>
 
@@ -67,7 +63,7 @@
     </div>
 
     <script>
-        // Theme toggle
+        // ── Theme toggle ──
         function toggleTheme() {
             const html = document.documentElement;
             const current = html.getAttribute('data-theme');
@@ -76,21 +72,115 @@
             localStorage.setItem('pgxdocs-theme', next);
         }
 
-        // Restore saved theme
         (function() {
             const saved = localStorage.getItem('pgxdocs-theme');
-            if (saved) {
-                document.documentElement.setAttribute('data-theme', saved);
+            if (saved) document.documentElement.setAttribute('data-theme', saved);
+        })();
+
+        // ── Tree folder toggle ──
+        function getFolderState() {
+            try { return JSON.parse(localStorage.getItem('pgxdocs-folders') || '{}'); } catch { return {}; }
+        }
+        function saveFolderState(state) {
+            localStorage.setItem('pgxdocs-folders', JSON.stringify(state));
+        }
+
+        function toggleFolder(btn) {
+            const node = btn.closest('.tree-folder, .tree-module');
+            node.classList.toggle('expanded');
+            const slug = node.dataset.slug;
+            if (slug) {
+                const state = getFolderState();
+                state[slug] = node.classList.contains('expanded');
+                saveFolderState(state);
+            }
+        }
+
+        // Restore folder states & auto-expand to active doc
+        (function() {
+            const state = getFolderState();
+            // Restore saved state
+            document.querySelectorAll('.tree-folder[data-slug], .tree-module[data-slug]').forEach(function(el) {
+                const slug = el.dataset.slug;
+                if (state[slug]) el.classList.add('expanded');
+            });
+            // Auto-expand to active chapter
+            const active = document.querySelector('.tree-chapter.active');
+            if (active) {
+                let parent = active.parentElement;
+                while (parent) {
+                    if (parent.classList && (parent.classList.contains('tree-folder') || parent.classList.contains('tree-module'))) {
+                        parent.classList.add('expanded');
+                    }
+                    parent = parent.parentElement;
+                }
             }
         })();
 
-        // Module tree toggle
-        function toggleModule(btn) {
-            const module = btn.closest('.tree-module');
-            module.classList.toggle('expanded');
+        // ── Bookmarks ──
+        function getBookmarks() {
+            try { return JSON.parse(localStorage.getItem('pgxdocs-bookmarks') || '[]'); } catch { return []; }
+        }
+        function saveBookmarks(bm) {
+            localStorage.setItem('pgxdocs-bookmarks', JSON.stringify(bm));
+        }
+        function toggleBookmark(docId, docTitle) {
+            let bm = getBookmarks();
+            const idx = bm.findIndex(function(b) { return b.doc_id === docId; });
+            if (idx >= 0) {
+                bm.splice(idx, 1);
+            } else {
+                bm.push({ doc_id: docId, title: docTitle });
+            }
+            saveBookmarks(bm);
+            renderBookmarks();
+            updateBookmarkButton();
+        }
+        function removeBookmark(docId) {
+            let bm = getBookmarks();
+            bm = bm.filter(function(b) { return b.doc_id !== docId; });
+            saveBookmarks(bm);
+            renderBookmarks();
+            updateBookmarkButton();
+        }
+        function renderBookmarks() {
+            const bm = getBookmarks();
+            const panel = document.getElementById('bookmarks-panel');
+            const list = document.getElementById('bookmark-list');
+            const count = document.getElementById('bookmarks-count');
+            if (!panel || !list) return;
+            count.textContent = bm.length;
+            if (bm.length === 0) {
+                panel.style.display = 'none';
+                return;
+            }
+            panel.style.display = '';
+            list.innerHTML = bm.map(function(b) {
+                return '<li class="bookmark-item">' +
+                    '<a href="/docs/' + b.doc_id + '">' + b.title + '</a>' +
+                    '<button class="bookmark-remove" onclick="removeBookmark(\'' + b.doc_id + '\')" title="Quitar">✕</button>' +
+                    '</li>';
+            }).join('');
+        }
+        function updateBookmarkButton() {
+            const btn = document.getElementById('btn-bookmark');
+            if (!btn) return;
+            const docId = btn.dataset.docId;
+            const bm = getBookmarks();
+            const isBookmarked = bm.some(function(b) { return b.doc_id === docId; });
+            btn.textContent = isBookmarked ? '★' : '☆';
+            btn.classList.toggle('bookmarked', isBookmarked);
+        }
+        function toggleBookmarksPanel() {
+            const panel = document.getElementById('bookmarks-panel');
+            if (panel) panel.classList.toggle('expanded');
         }
 
-        // Keyboard shortcut: Ctrl+K to focus search
+        // Init bookmarks
+        renderBookmarks();
+        updateBookmarkButton();
+
+        // ── Keyboard shortcut: Ctrl+K → search ──
         document.addEventListener('keydown', function(e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
                 e.preventDefault();
@@ -98,7 +188,7 @@
             }
         });
 
-        // Smooth scroll for anchor links
+        // ── Smooth scroll for anchor links ──
         document.querySelectorAll('a[href^="#"]').forEach(function(a) {
             a.addEventListener('click', function(e) {
                 const target = document.querySelector(this.getAttribute('href'));

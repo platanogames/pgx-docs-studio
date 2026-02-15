@@ -22,9 +22,22 @@ DEBOUNCE_SECONDS = 0.5
 class _ChangeCollector(FileSystemEventHandler):
     """Collects file change events and debounces them."""
 
-    def __init__(self, on_changes: Callable[[set[Path], bool], None]) -> None:
+    def __init__(
+        self,
+        on_changes: Callable[[set[Path], bool], None],
+        ignored_paths: set[str] | None = None,
+    ) -> None:
         super().__init__()
         self._on_changes = on_changes
+        # Split into folder names vs absolute paths
+        self._ignored_names: set[str] = set()
+        self._ignored_abs: set[Path] = set()
+        for entry in (ignored_paths or set()):
+            p = Path(entry)
+            if p.is_absolute():
+                self._ignored_abs.add(p.resolve())
+            else:
+                self._ignored_names.add(entry)
         self._pending: set[Path] = set()
         self._manifest_changed = False
         self._lock = threading.Lock()
@@ -35,6 +48,16 @@ class _ChangeCollector(FileSystemEventHandler):
             return
 
         src = Path(event.src_path)
+
+        # Skip events from ignored paths (by folder name or absolute path)
+        if self._ignored_names:
+            if set(src.parts) & self._ignored_names:
+                return
+        if self._ignored_abs:
+            resolved = src.resolve()
+            for ignored in self._ignored_abs:
+                if resolved == ignored or ignored in resolved.parents:
+                    return
 
         # Only watch .md and .json manifest files
         if src.suffix not in (".md", ".json"):
@@ -71,8 +94,11 @@ class _ChangeCollector(FileSystemEventHandler):
 class DocWatcher:
     """Watches documentation roots for changes and triggers reloads."""
 
-    def __init__(self, doc_roots: list[Path]) -> None:
+    def __init__(
+        self, doc_roots: list[Path], ignored_paths: list[str] | None = None
+    ) -> None:
         self._doc_roots = doc_roots
+        self._ignored_paths: set[str] = set(ignored_paths or [])
         self._observer: Observer | None = None
         self._on_change_callback: Callable[[set[Path], bool], None] | None = None
         self._running = False
@@ -97,7 +123,7 @@ class DocWatcher:
             return
 
         self._on_change_callback = on_changes
-        handler = _ChangeCollector(self._handle_changes)
+        handler = _ChangeCollector(self._handle_changes, self._ignored_paths)
 
         self._observer = Observer()
         for root in self._doc_roots:
