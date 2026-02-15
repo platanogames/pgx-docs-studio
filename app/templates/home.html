@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="home">
+    <div class="home-hero">
+        <h1>PGX Docs Studio</h1>
+        <p class="home-subtitle">Documentation viewer for PGX Framework (Unreal Engine)</p>
+    </div>
+
+    <div class="home-grid">
+        {% for module in modules %}
+        <div class="home-card">
+            <div class="home-card-header">
+                <span class="module-icon">📁</span>
+                <h3>{{ module.title }}</h3>
+            </div>
+            <ul class="home-card-chapters">
+                {% for chapter in module.chapters %}
+                <li><a href="/docs/{{ chapter.doc_id }}">{{ chapter.title }}</a></li>
+                {% endfor %}
+            </ul>
+            <div class="home-card-meta">
+                {{ module.chapters|length }} chapter{{ 's' if module.chapters|length != 1 }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if not modules %}
+    <div class="home-empty">
+        <p>No documentation modules found.</p>
+        <p class="home-hint">Add modules to your doc root and create manifest files.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

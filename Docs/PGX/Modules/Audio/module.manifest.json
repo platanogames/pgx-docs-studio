@@ -1,0 +1,17 @@
+{
+    "id": "pgx_audio",
+    "title": "Audio System",
+    "order": 2,
+    "chapters": [
+        {
+            "id": "intro",
+            "title": "Introduction",
+            "file": "00_Intro.md"
+        },
+        {
+            "id": "submix",
+            "title": "Submix Architecture",
+            "file": "01_Submix.md"
+        }
+    ]
+}

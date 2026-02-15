@@ -1,0 +1,11 @@
+{
+    "id": "pgx",
+    "title": "PGX Framework Documentation",
+    "version": "1.0",
+    "modules_dir": "Modules",
+    "modules": [
+        "Core",
+        "GameFlow",
+        "Audio"
+    ]
+}

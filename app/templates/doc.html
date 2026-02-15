@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="doc-view">
+    <!-- Breadcrumb -->
+    <nav class="breadcrumb">
+        {% for item in breadcrumb %}
+            {% if not loop.last %}
+                {% if item.url %}
+                <a href="{{ item.url }}" class="breadcrumb-link">{{ item.label }}</a>
+                {% else %}
+                <span class="breadcrumb-text">{{ item.label }}</span>
+                {% endif %}
+                <span class="breadcrumb-sep">›</span>
+            {% else %}
+                <span class="breadcrumb-current">{{ item.label }}</span>
+            {% endif %}
+        {% endfor %}
+    </nav>
+
+    <div class="doc-layout">
+        <!-- Document content -->
+        <article class="doc-content prose">
+            {{ content_html | safe }}
+        </article>
+
+        <!-- TOC sidebar (right) -->
+        {% if toc_html %}
+        <aside class="doc-toc">
+            {{ toc_html | safe }}
+        </aside>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

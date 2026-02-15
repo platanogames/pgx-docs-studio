@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="search-view">
+    <!-- Search header -->
+    <div class="search-header">
+        <h1>Search Documentation</h1>
+        <form class="search-form" action="/search" method="get">
+            <div class="search-input-group">
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ query }}"
+                    placeholder="Search across all documentation..."
+                    class="search-main-input"
+                    autofocus
+                    autocomplete="off"
+                >
+                <button type="submit" class="search-btn">Search</button>
+            </div>
+
+            <!-- Module filter chips -->
+            <div class="search-filters">
+                <a href="/search?q={{ query }}"
+                   class="filter-chip{% if not active_module %} active{% endif %}">
+                    All
+                </a>
+                {% for module in modules %}
+                <a href="/search?q={{ query }}&module={{ module.id }}"
+                   class="filter-chip{% if active_module == module.id %} active{% endif %}">
+                    {{ module.title }}
+                </a>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Results -->
+    {% if query %}
+    <div class="search-meta">
+        <span class="result-count">{{ result_count }} result{{ 's' if result_count != 1 }}</span>
+        <span class="result-index-info">across {{ indexed_count }} indexed documents</span>
+    </div>
+
+    <div class="search-results">
+        {% if results %}
+            {% for r in results %}
+            <a href="/docs/{{ r.doc_id }}" class="search-result-card">
+                <div class="result-title">
+                    {{ r.title }}
+                    <span class="result-module-badge">{{ r.module_id }}</span>
+                </div>
+                <div class="result-path">{{ r.doc_id }}</div>
+                {% if r.snippet %}
+                <div class="result-snippet">{{ r.snippet | safe }}</div>
+                {% endif %}
+            </a>
+            {% endfor %}
+        {% else %}
+            <div class="search-empty">
+                <p>No results found for <strong>"{{ query }}"</strong></p>
+                <p class="search-hint">Try different keywords or remove the module filter.</p>
+            </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="search-empty">
+        <p>Type a query to search across all documentation.</p>
+        <div class="search-tips">
+            <h4>Search tips</h4>
+            <ul>
+                <li>Search by class name: <code>UPGXGameFlowSubsystem</code></li>
+                <li>Search by concept: <code>submix volume</code></li>
+                <li>Search by keyword: <code>transition delegate</code></li>
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

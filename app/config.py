@@ -1,0 +1,50 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """PGX Docs Studio configuration."""
+
+    app_title: str = "PGX Docs Studio"
+    app_version: str = "0.1.0"
+
+    # Documentation roots (absolute or relative to project root)
+    doc_roots: list[str] = ["Docs/PGX"]
+
+    # Cache directory for generated assets (diagrams, index)
+    cache_dir: str = ".pgxdocs/cache"
+
+    # Server
+    host: str = "127.0.0.1"
+    port: int = 8000
+    debug: bool = True
+
+    # Security
+    allow_external_links: bool = False
+
+    @property
+    def project_root(self) -> Path:
+        return Path(__file__).resolve().parent.parent
+
+    @property
+    def resolved_doc_roots(self) -> list[Path]:
+        roots = []
+        for r in self.doc_roots:
+            p = Path(r)
+            if not p.is_absolute():
+                p = self.project_root / p
+            roots.append(p.resolve())
+        return roots
+
+    @property
+    def resolved_cache_dir(self) -> Path:
+        p = Path(self.cache_dir)
+        if not p.is_absolute():
+            p = self.project_root / p
+        p.mkdir(parents=True, exist_ok=True)
+        return p.resolve()
+
+    model_config = {"env_prefix": "PGXDOCS_"}
+
+
+settings = Settings()

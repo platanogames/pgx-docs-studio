@@ -1,0 +1,17 @@
+{
+    "id": "pgx_core",
+    "title": "Core Architecture",
+    "order": 0,
+    "chapters": [
+        {
+            "id": "intro",
+            "title": "Introduction",
+            "file": "00_Intro.md"
+        },
+        {
+            "id": "architecture",
+            "title": "Architecture Overview",
+            "file": "01_Architecture.md"
+        }
+    ]
+}

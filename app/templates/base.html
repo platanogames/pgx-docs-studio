@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} — PGX Docs Studio</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <span class="logo-icon">◆</span>
+                    <span class="logo-text">PGX Docs</span>
+                </div>
+                <button class="btn-icon" id="theme-toggle" title="Toggle theme" onclick="toggleTheme()">
+                    <span class="icon-sun">☀</span>
+                    <span class="icon-moon">☾</span>
+                </button>
+            </div>
+
+            <form class="sidebar-search" action="/search" method="get">
+                <input type="text" id="search-input" name="q" placeholder="Search docs..." autocomplete="off">
+                <kbd class="search-kbd">Ctrl+K</kbd>
+            </form>
+
+            <nav class="sidebar-tree">
+                {% for module in modules %}
+                <div class="tree-module{% if active_doc_id and active_doc_id.startswith(module.id) %} expanded{% endif %}">
+                    <button class="tree-module-toggle" onclick="toggleModule(this)">
+                        <span class="toggle-arrow">▸</span>
+                        <span class="module-icon">📁</span>
+                        <span class="module-title">{{ module.title }}</span>
+                        <span class="module-count">{{ module.chapters|length }}</span>
+                    </button>
+                    <ul class="tree-chapters">
+                        {% for chapter in module.chapters %}
+                        <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
+                            <a href="/docs/{{ chapter.doc_id }}">
+                                <span class="chapter-icon">📄</span>
+                                {{ chapter.title }}
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
+            </nav>
+
+            <div class="sidebar-actions">
+                <a href="/validate" class="sidebar-action-btn" title="Run validation">
+                    <span class="action-icon">&#10003;</span> Validate
+                </a>
+            </div>
+
+            <div class="sidebar-footer">
+                <span class="version">v{{ request.app.version }}</span>
+            </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="main">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        // Theme toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('pgxdocs-theme', next);
+        }
+
+        // Restore saved theme
+        (function() {
+            const saved = localStorage.getItem('pgxdocs-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+            }
+        })();
+
+        // Module tree toggle
+        function toggleModule(btn) {
+            const module = btn.closest('.tree-module');
+            module.classList.toggle('expanded');
+        }
+
+        // Keyboard shortcut: Ctrl+K to focus search
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                document.getElementById('search-input').focus();
+            }
+        });
+
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(function(a) {
+            a.addEventListener('click', function(e) {
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    history.pushState(null, '', this.getAttribute('href'));
+                }
+            });
+        });
+    </script>
+</body>
+</html>

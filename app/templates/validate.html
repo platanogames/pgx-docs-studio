@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="validate-view">
+    <div class="validate-header">
+        <h1>Documentation Validator</h1>
+        <p class="validate-desc">Check for broken links, missing assets, diagram errors, and orphan documents.</p>
+        <button class="validate-btn" id="run-validate" onclick="runValidation()">
+            <span class="validate-btn-text">Run Validation</span>
+            <span class="validate-btn-loading" style="display:none">Validating...</span>
+        </button>
+    </div>
+
+    {% if report %}
+    <div class="validate-summary {% if report.is_clean %}clean{% else %}issues{% endif %}">
+        <div class="summary-status">
+            {% if report.is_clean %}
+                <span class="status-icon status-clean">&#10003;</span>
+                <span class="status-text">All checks passed</span>
+            {% else %}
+                <span class="status-icon status-warn">!</span>
+                <span class="status-text">{{ report.total_issues }} issue{{ 's' if report.total_issues != 1 }} found</span>
+            {% endif %}
+        </div>
+        <div class="summary-meta">
+            <span>{{ report.docs_checked }} docs checked</span>
+            <span>{{ report.duration_ms | round(1) }}ms</span>
+            <span>{{ report.timestamp }}</span>
+        </div>
+    </div>
+
+    {% if report.broken_links %}
+    <div class="validate-section">
+        <h3>
+            <span class="section-icon error-icon">&#9679;</span>
+            Broken Links ({{ report.broken_links | length }})
+        </h3>
+        <div class="issue-list">
+            {% for item in report.broken_links %}
+            <div class="issue-card issue-error">
+                <div class="issue-source">{{ item.doc_id }}</div>
+                <div class="issue-detail">
+                    <code>{{ item.link }}</code>
+                    <span class="issue-reason">{{ item.reason }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if report.missing_assets %}
+    <div class="validate-section">
+        <h3>
+            <span class="section-icon warn-icon">&#9679;</span>
+            Missing Assets ({{ report.missing_assets | length }})
+        </h3>
+        <div class="issue-list">
+            {% for item in report.missing_assets %}
+            <div class="issue-card issue-warn">
+                <div class="issue-source">{{ item.doc_id }}</div>
+                <div class="issue-detail">
+                    <code>{{ item.asset }}</code>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if report.diagram_errors %}
+    <div class="validate-section">
+        <h3>
+            <span class="section-icon warn-icon">&#9679;</span>
+            Diagram Errors ({{ report.diagram_errors | length }})
+        </h3>
+        <div class="issue-list">
+            {% for item in report.diagram_errors %}
+            <div class="issue-card issue-warn">
+                <div class="issue-source">{{ item.doc_id }} (block #{{ item.block_index }})</div>
+                <div class="issue-detail">
+                    <code>{{ item.error }}</code>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if report.orphan_docs %}
+    <div class="validate-section">
+        <h3>
+            <span class="section-icon info-icon">&#9679;</span>
+            Orphan Documents ({{ report.orphan_docs | length }})
+        </h3>
+        <p class="section-hint">These .md files exist on disk but are not listed in any manifest.</p>
+        <div class="issue-list">
+            {% for path in report.orphan_docs %}
+            <div class="issue-card issue-info">
+                <div class="issue-detail"><code>{{ path }}</code></div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% elif not report %}
+    <div class="validate-empty">
+        <p>No validation has been run yet. Click the button above to start.</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+async function runValidation() {
+    const btn = document.getElementById('run-validate');
+    const text = btn.querySelector('.validate-btn-text');
+    const loading = btn.querySelector('.validate-btn-loading');
+
+    btn.disabled = true;
+    text.style.display = 'none';
+    loading.style.display = 'inline';
+
+    try {
+        const resp = await fetch('/api/validate', { method: 'POST' });
+        if (resp.ok) {
+            // Reload page to show results
+            window.location.href = '/validate';
+        }
+    } catch (e) {
+        alert('Validation failed: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        text.style.display = 'inline';
+        loading.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

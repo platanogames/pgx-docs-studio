@@ -1,0 +1,17 @@
+{
+    "id": "pgx_gameflow",
+    "title": "GameFlow System",
+    "order": 1,
+    "chapters": [
+        {
+            "id": "intro",
+            "title": "Introduction",
+            "file": "00_Intro.md"
+        },
+        {
+            "id": "channels",
+            "title": "Channels & Execution",
+            "file": "01_Channels.md"
+        }
+    ]
+}
