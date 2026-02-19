@@ -13,15 +13,15 @@ log = logging.getLogger("pgxdocs.search")
 
 # Strip markdown formatting for plain-text indexing
 _MD_STRIP_RE = re.compile(
-    r"```[\s\S]*?```"           # fenced code blocks
-    r"|`[^`]+`"                 # inline code
-    r"|\[\[[^\]]+\]\]"          # crossrefs
-    r"|!\[[^\]]*\]\([^)]*\)"    # images
-    r"|\[[^\]]*\]\([^)]*\)"     # links
-    r"|^#{1,6}\s+"              # heading markers
-    r"|[*_~`>|]"                # formatting chars
-    r"|\|[-:]+\|"               # table separators
-    , re.MULTILINE
+    r"```[\s\S]*?```"  # fenced code blocks
+    r"|`[^`]+`"  # inline code
+    r"|\[\[[^\]]+\]\]"  # crossrefs
+    r"|!\[[^\]]*\]\([^)]*\)"  # images
+    r"|\[[^\]]*\]\([^)]*\)"  # links
+    r"|^#{1,6}\s+"  # heading markers
+    r"|[*_~`>|]"  # formatting chars
+    r"|\|[-:]+\|",  # table separators
+    re.MULTILINE,
 )
 
 
@@ -74,7 +74,11 @@ class SearchIndex:
         if row:
             # Update existing
             self._conn.execute(
-                "UPDATE docs_meta SET title=?, module_id=?, content_hash=?, modified_time=? WHERE doc_id=?",
+                (
+                    "UPDATE docs_meta "
+                    "SET title=?, module_id=?, content_hash=?, modified_time=? "
+                    "WHERE doc_id=?"
+                ),
                 (doc.title, doc.module_id, doc.content_hash, doc.modified_time, doc.doc_id),
             )
             # Delete old FTS entry and insert new
@@ -85,7 +89,11 @@ class SearchIndex:
         else:
             # Insert new metadata
             self._conn.execute(
-                "INSERT INTO docs_meta (doc_id, title, module_id, content_hash, modified_time) VALUES (?, ?, ?, ?, ?)",
+                (
+                    "INSERT INTO docs_meta "
+                    "(doc_id, title, module_id, content_hash, modified_time) "
+                    "VALUES (?, ?, ?, ?, ?)"
+                ),
                 (doc.doc_id, doc.title, doc.module_id, doc.content_hash, doc.modified_time),
             )
 

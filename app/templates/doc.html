@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if active_doc_id and "/" in active_doc_id %}
+<div id="doc-updated-toast" class="doc-updated-toast" hidden>
+    <span class="toast-icon">⟳</span>
+    <span class="toast-msg">Documento actualizado</span>
+    <button class="toast-btn-reload" id="toast-reload-btn">Recargar</button>
+    <button class="toast-btn-dismiss" id="toast-dismiss-btn" aria-label="Cerrar">✕</button>
+</div>
+{% endif %}
 <div class="doc-view">
     <!-- Breadcrumb -->
     <nav class="breadcrumb">
@@ -22,12 +30,57 @@
                 data-doc-title="{{ doc.title }}"
                 onclick="toggleBookmark(this.dataset.docId, this.dataset.docTitle)"
                 title="Marcar/Desmarcar">☆</button>
+        <div class="doc-toolbar-buttons">
+            <div class="rp-wrap">
+                <button class="btn-icon" id="btn-reading-prefs" title="Preferencias de lectura (⚙)" aria-expanded="false">⚙</button>
+                <div class="reading-prefs-popover" id="reading-prefs-popover" hidden>
+                    <div class="rp-section">
+                        <label class="rp-label">Tamaño de fuente</label>
+                        <div class="rp-row">
+                            <span class="rp-hint">A-</span>
+                            <input type="range" id="rp-font-size" min="14" max="20" step="1" value="16" class="rp-slider">
+                            <span class="rp-hint">A+</span>
+                            <span class="rp-value" id="rp-font-size-val">16px</span>
+                        </div>
+                    </div>
+                    <div class="rp-section">
+                        <label class="rp-label">Ancho de línea</label>
+                        <div class="rp-row rp-btn-group">
+                            <button class="rp-btn" data-width="narrow">Estrecho</button>
+                            <button class="rp-btn rp-btn-active" data-width="normal">Normal</button>
+                            <button class="rp-btn" data-width="wide">Ancho</button>
+                        </div>
+                    </div>
+                    <div class="rp-section">
+                        <label class="rp-label">Fuente</label>
+                        <div class="rp-row rp-btn-group">
+                            <button class="rp-btn rp-btn-active" data-font="sans">Sans</button>
+                            <button class="rp-btn" data-font="serif">Serif</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button class="btn-icon btn-focus-mode" id="btn-focus-mode" title="Modo focus (F)">⊡</button>
+            <button class="btn-icon" id="btn-print" title="Imprimir / Exportar PDF" onclick="window.print()">🖨</button>
+        </div>
         {% endif %}
     </nav>
 
     <div class="doc-layout">
         <!-- Document content -->
         <article class="doc-content prose">
+            {% if doc and (doc.status or doc.tags) %}
+            <div class="doc-meta">
+                {% if doc.status %}
+                <span class="status-badge status-{{ doc.status | lower | replace(' ', '-') }}">{{ doc.status }}</span>
+                {% endif %}
+                {% if doc.tags %}
+                <span class="doc-tags">
+                    {% for tag in doc.tags %}<span class="doc-tag">{{ tag }}</span>{% endfor %}
+                </span>
+                {% endif %}
+            </div>
+            {% endif %}
             {{ content_html | safe }}
         </article>
 
@@ -39,4 +92,369 @@
         {% endif %}
     </div>
 </div>
+
+<script>
+    // ── F2: Copy code buttons ──
+    (function() {
+        document.querySelectorAll('.prose pre').forEach(function(pre) {
+            var lang = pre.getAttribute('data-lang');
+
+            // Language label
+            if (lang) {
+                var label = document.createElement('span');
+                label.className = 'code-lang-label';
+                label.textContent = lang;
+                pre.appendChild(label);
+            }
+
+            // Copy button
+            var btn = document.createElement('button');
+            btn.className = 'copy-btn';
+            btn.setAttribute('aria-label', 'Copiar código');
+            btn.textContent = 'Copiar';
+
+            btn.addEventListener('click', function() {
+                var code = pre.querySelector('code');
+                var text = code ? code.textContent : pre.textContent;
+                navigator.clipboard.writeText(text).then(function() {
+                    btn.textContent = '✓ Copiado';
+                    btn.classList.add('copied');
+                    setTimeout(function() {
+                        btn.textContent = 'Copiar';
+                        btn.classList.remove('copied');
+                    }, 1500);
+                }).catch(function() {
+                    btn.textContent = '✗ Error';
+                    setTimeout(function() { btn.textContent = 'Copiar'; }, 1500);
+                });
+            });
+
+            pre.appendChild(btn);
+        });
+    })();
+
+    // ── F3: TOC scroll tracking ──
+    (function() {
+        var toc = document.querySelector('.doc-toc');
+        if (!toc) return;
+        var headings = Array.from(document.querySelectorAll('.doc-content h2, .doc-content h3'));
+        if (!headings.length) return;
+        var tocLinks = Array.from(toc.querySelectorAll('a'));
+        if (!tocLinks.length) return;
+
+        var raf = null;
+
+        function update() {
+            raf = null;
+            var active = headings[0];
+            for (var i = 0; i < headings.length; i++) {
+                if (headings[i].getBoundingClientRect().top <= 100) {
+                    active = headings[i];
+                } else {
+                    break;
+                }
+            }
+            var activeHref = '#' + (active ? active.id : '');
+            tocLinks.forEach(function(a) {
+                a.classList.toggle('toc-active', a.getAttribute('href') === activeHref);
+            });
+        }
+
+        function onScroll() {
+            if (!raf) raf = requestAnimationFrame(update);
+        }
+
+        var mainEl = document.querySelector('.main');
+        if (mainEl) mainEl.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('scroll', onScroll, { passive: true });
+        update();
+    })();
+
+    // ── Track recently viewed ──
+    (function() {
+        {% if active_doc_id and doc %}
+        var recents = [];
+        try { recents = JSON.parse(localStorage.getItem('pgxdocs-recents') || '[]'); } catch {}
+        var entry = {
+            doc_id: '{{ active_doc_id }}',
+            title: '{{ doc.title | replace("'", "\\'") }}',
+            module_title: '{{ breadcrumb[1].label | replace("'", "\\'") if breadcrumb|length > 1 else "" }}'
+        };
+        recents = recents.filter(function(r) { return r.doc_id !== entry.doc_id; });
+        recents.unshift(entry);
+        if (recents.length > 10) recents = recents.slice(0, 10);
+        localStorage.setItem('pgxdocs-recents', JSON.stringify(recents));
+        {% endif %}
+    })();
+
+    // ── F8: Reading Preferences ──
+    (function() {
+        var btn = document.getElementById('btn-reading-prefs');
+        var popover = document.getElementById('reading-prefs-popover');
+        if (!btn || !popover) return;
+
+        var PREFS_KEY = 'pgxdocs-reading-prefs';
+
+        function loadPrefs() {
+            try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; }
+        }
+        function savePrefs(p) { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); }
+
+        function applyPrefs(p) {
+            var root = document.documentElement;
+            if (p.fontSize) {
+                root.style.setProperty('--prose-font-size', p.fontSize + 'px');
+                var slider = document.getElementById('rp-font-size');
+                var val = document.getElementById('rp-font-size-val');
+                if (slider) slider.value = p.fontSize;
+                if (val) val.textContent = p.fontSize + 'px';
+            }
+            if (p.lineWidth) {
+                var widthMap = { narrow: '640px', normal: '100%', wide: '1100px' };
+                root.style.setProperty('--prose-max-width', widthMap[p.lineWidth] || '100%');
+                popover.querySelectorAll('[data-width]').forEach(function(b) {
+                    b.classList.toggle('rp-btn-active', b.dataset.width === p.lineWidth);
+                });
+            }
+            if (p.fontFamily) {
+                var fontMap = {
+                    sans: "var(--font-sans)",
+                    serif: "'Georgia', 'Times New Roman', serif"
+                };
+                root.style.setProperty('--prose-font-family', fontMap[p.fontFamily] || fontMap.sans);
+                popover.querySelectorAll('[data-font]').forEach(function(b) {
+                    b.classList.toggle('rp-btn-active', b.dataset.font === p.fontFamily);
+                });
+            }
+        }
+
+        // Apply saved prefs on load
+        applyPrefs(loadPrefs());
+
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var open = !popover.hidden;
+            popover.hidden = open;
+            btn.setAttribute('aria-expanded', String(!open));
+        });
+        document.addEventListener('click', function(e) {
+            if (!popover.hidden && !popover.contains(e.target) && e.target !== btn) {
+                popover.hidden = true;
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        var fsSlider = document.getElementById('rp-font-size');
+        var fsVal = document.getElementById('rp-font-size-val');
+        if (fsSlider) {
+            fsSlider.addEventListener('input', function() {
+                var p = loadPrefs();
+                p.fontSize = Number(fsSlider.value);
+                savePrefs(p);
+                applyPrefs(p);
+            });
+        }
+
+        popover.querySelectorAll('[data-width]').forEach(function(b) {
+            b.addEventListener('click', function() {
+                var p = loadPrefs();
+                p.lineWidth = b.dataset.width;
+                savePrefs(p);
+                applyPrefs(p);
+            });
+        });
+
+        popover.querySelectorAll('[data-font]').forEach(function(b) {
+            b.addEventListener('click', function() {
+                var p = loadPrefs();
+                p.fontFamily = b.dataset.font;
+                savePrefs(p);
+                applyPrefs(p);
+            });
+        });
+    })();
+
+    // ── F9: Focus / Zen Mode ──
+    (function() {
+        var btn = document.getElementById('btn-focus-mode');
+        if (!btn) return;
+
+        function isFocusMode() {
+            return localStorage.getItem('pgxdocs-focus') === '1';
+        }
+        function setFocusMode(on) {
+            document.body.classList.toggle('focus-mode', on);
+            localStorage.setItem('pgxdocs-focus', on ? '1' : '0');
+            btn.classList.toggle('btn-focus-active', on);
+            btn.title = on ? 'Salir de focus (F)' : 'Modo focus (F)';
+        }
+
+        // Restore on load
+        setFocusMode(isFocusMode());
+
+        btn.addEventListener('click', function() { setFocusMode(!isFocusMode()); });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key !== 'f' && e.key !== 'F') return;
+            var tag = document.activeElement && document.activeElement.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (document.activeElement && document.activeElement.isContentEditable) return;
+            setFocusMode(!isFocusMode());
+        });
+    })();
+
+    // ── F12: Mermaid diagrams ──
+    (function() {
+        if (!document.querySelector('.mermaid')) return;
+        var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'default' : 'dark';
+        import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs').then(function(m) {
+            m.default.initialize({ startOnLoad: false, theme: theme });
+            m.default.run({ querySelector: '.mermaid' });
+        }).catch(function(){});
+    })();
+
+    // ── F11: Annotations ──
+    (function() {
+        {% if active_doc_id %}
+        var NOTES_KEY = 'pgxdocs-notes';
+        var docId = '{{ active_doc_id }}';
+
+        function getNotes() {
+            try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '{}'); } catch { return {}; }
+        }
+        function saveNote(anchor, text) {
+            var notes = getNotes();
+            if (!notes[docId]) notes[docId] = {};
+            if (text.trim()) {
+                notes[docId][anchor] = text.trim();
+            } else {
+                delete notes[docId][anchor];
+                if (!Object.keys(notes[docId]).length) delete notes[docId];
+            }
+            localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+        }
+        function getNote(anchor) {
+            var notes = getNotes();
+            return (notes[docId] && notes[docId][anchor]) || '';
+        }
+
+        document.querySelectorAll('.doc-content h2, .doc-content h3').forEach(function(h) {
+            var anchor = h.id;
+            if (!anchor) return;
+
+            var editBtn = document.createElement('button');
+            editBtn.className = 'annotation-btn';
+            editBtn.textContent = '✏';
+            editBtn.title = 'Nota personal';
+            h.appendChild(editBtn);
+
+            var callout = null;
+            function renderCallout(text) {
+                if (callout) { callout.remove(); callout = null; }
+                if (!text) return;
+                callout = document.createElement('div');
+                callout.className = 'annotation-callout';
+                callout.textContent = text;
+                h.after(callout);
+            }
+            renderCallout(getNote(anchor));
+
+            editBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var existing = h.nextElementSibling;
+                if (existing && existing.classList.contains('annotation-editor')) {
+                    existing.remove();
+                    if (callout) callout.style.display = '';
+                    return;
+                }
+                if (callout) callout.style.display = 'none';
+
+                var editor = document.createElement('div');
+                editor.className = 'annotation-editor';
+                var ta = document.createElement('textarea');
+                ta.className = 'annotation-textarea';
+                ta.placeholder = 'Nota personal... (Ctrl+Enter guardar · Esc cancelar)';
+                ta.value = getNote(anchor);
+                ta.rows = 3;
+
+                var actions = document.createElement('div');
+                actions.className = 'annotation-actions';
+                var saveBtn2 = document.createElement('button');
+                saveBtn2.className = 'annotation-save';
+                saveBtn2.textContent = 'Guardar';
+                var cancelBtn2 = document.createElement('button');
+                cancelBtn2.className = 'annotation-cancel';
+                cancelBtn2.textContent = 'Cancelar';
+
+                function doSave() {
+                    saveNote(anchor, ta.value);
+                    editor.remove();
+                    renderCallout(getNote(anchor));
+                    if (callout) callout.style.display = '';
+                }
+                function doCancel() {
+                    editor.remove();
+                    if (callout) callout.style.display = '';
+                }
+
+                saveBtn2.addEventListener('click', doSave);
+                cancelBtn2.addEventListener('click', doCancel);
+                ta.addEventListener('keydown', function(ev) {
+                    if (ev.key === 'Escape') { ev.preventDefault(); doCancel(); }
+                    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') { ev.preventDefault(); doSave(); }
+                });
+
+                actions.append(saveBtn2, cancelBtn2);
+                editor.append(ta, actions);
+                h.after(editor);
+                ta.focus();
+            });
+        });
+        {% endif %}
+    })();
+
+    (function() {
+        {% if active_doc_id and "/" in active_doc_id %}
+        var parts = '{{ active_doc_id }}'.split('/');
+        var modId = parts[0];
+        var chapId = parts[1];
+        var toast = document.getElementById('doc-updated-toast');
+        var reloadBtn = document.getElementById('toast-reload-btn');
+        var dismissBtn = document.getElementById('toast-dismiss-btn');
+        if (!toast) return;
+
+        var initialHash = null;
+        var timer = null;
+
+        function checkVersion() {
+            fetch(
+                '/api/doc-version/' + encodeURIComponent(modId) + '/' + encodeURIComponent(chapId),
+                { cache: 'no-store' }
+            )
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(data) {
+                if (!data) return;
+                if (initialHash === null) { initialHash = data.hash; return; }
+                if (data.hash !== initialHash) {
+                    toast.hidden = false;
+                    clearInterval(timer);
+                }
+            })
+            .catch(function() {});
+        }
+
+        timer = setInterval(checkVersion, 5000);
+        checkVersion();
+
+        reloadBtn.addEventListener('click', function() {
+            toast.hidden = true;
+            navigateWithRealProgress(new URL(window.location.href));
+        });
+        dismissBtn.addEventListener('click', function() {
+            toast.hidden = true;
+            clearInterval(timer);
+        });
+        {% endif %}
+    })();
+</script>
 {% endblock %}

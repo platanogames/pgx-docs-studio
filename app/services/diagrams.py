@@ -25,9 +25,7 @@ EDGE_RE = re.compile(
 )
 
 # Node property: A [shape=box, color=red]
-NODE_RE = re.compile(
-    r"^\s*(?P<name>[A-Za-z0-9_.\- ]+?)\s*\[(?P<attrs>[^\]]+)\]\s*$"
-)
+NODE_RE = re.compile(r"^\s*(?P<name>[A-Za-z0-9_.\- ]+?)\s*\[(?P<attrs>[^\]]+)\]\s*$")
 
 # Graphviz binary path (Windows default install)
 _GRAPHVIZ_PATHS = [
@@ -111,7 +109,6 @@ class DiagramRenderer:
 
     def _generate_dot(self, block: str) -> str:
         """Parse pgxgraph syntax and generate DOT code."""
-        lines = []
         nodes: set[str] = set()
         edges: list[str] = []
         node_attrs: list[str] = []
@@ -154,30 +151,30 @@ class DiagramRenderer:
         dot_lines = [
             "digraph pgxgraph {",
             '    bgcolor="transparent"',
-            '    rankdir=TB',
+            "    rankdir=TB",
             "    pad=0.3",
             "    nodesep=0.6",
             "    ranksep=0.5",
             "",
             "    node [",
-            '        shape=box',
+            "        shape=box",
             '        style="rounded,filled"',
             '        fontname="Segoe UI, Inter, sans-serif"',
-            '        fontsize=11',
+            "        fontsize=11",
             '        fontcolor="#c0caf5"',
             '        color="#3b4261"',
             '        fillcolor="#1a1b2e"',
-            '        penwidth=1.5',
+            "        penwidth=1.5",
             '        margin="0.25,0.12"',
             "    ]",
             "",
             "    edge [",
             '        color="#565f89"',
             '        fontname="Segoe UI, Inter, sans-serif"',
-            '        fontsize=9',
+            "        fontsize=9",
             '        fontcolor="#8b8fa8"',
-            '        arrowsize=0.7',
-            '        penwidth=1.2',
+            "        arrowsize=0.7",
+            "        penwidth=1.2",
             "    ]",
             "",
         ]
@@ -249,21 +246,20 @@ class DiagramRenderer:
             '<div class="diagram-block">'
             '<div class="diagram-header">Dependency Graph</div>'
             f'<div class="diagram-svg-container">{svg}</div>'
-            '</div>'
+            "</div>"
         )
 
     def _fallback_render(self, block: str) -> str:
         """Render as styled text when Graphviz is unavailable."""
         lines = block.strip().splitlines()
         edges_html = "\n".join(
-            f"  <div class='diagram-edge'>{line.strip()}</div>"
-            for line in lines if line.strip()
+            f"  <div class='diagram-edge'>{line.strip()}</div>" for line in lines if line.strip()
         )
         return (
             '<div class="diagram-block">'
             '<div class="diagram-header">Dependency Graph (Graphviz not available)</div>'
             f'<div class="diagram-content">\n{edges_html}\n</div>'
-            '</div>'
+            "</div>"
         )
 
     @staticmethod

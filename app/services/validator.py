@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import re
 import time
@@ -73,13 +72,9 @@ class ValidationReport:
             "docs_checked": self.docs_checked,
             "total_issues": self.total_issues,
             "broken_links": [
-                {"doc_id": b.doc_id, "link": b.link, "reason": b.reason}
-                for b in self.broken_links
+                {"doc_id": b.doc_id, "link": b.link, "reason": b.reason} for b in self.broken_links
             ],
-            "missing_assets": [
-                {"doc_id": m.doc_id, "asset": m.asset}
-                for m in self.missing_assets
-            ],
+            "missing_assets": [{"doc_id": m.doc_id, "asset": m.asset} for m in self.missing_assets],
             "diagram_errors": [
                 {"doc_id": d.doc_id, "block_index": d.block_index, "error": d.error}
                 for d in self.diagram_errors
@@ -121,11 +116,13 @@ class Validator:
         doc_contents: dict[str, str] = {}
         for doc_id, abs_path in doc_map.items():
             if not abs_path.is_file():
-                report.broken_links.append(BrokenLink(
-                    doc_id=doc_id,
-                    link=str(abs_path),
-                    reason="File not found on disk",
-                ))
+                report.broken_links.append(
+                    BrokenLink(
+                        doc_id=doc_id,
+                        link=str(abs_path),
+                        reason="File not found on disk",
+                    )
+                )
                 continue
 
             raw = self._loader.read_raw(abs_path)
@@ -139,9 +136,7 @@ class Validator:
             abs_path = doc_map[doc_id]
 
             # Check crossrefs
-            self._check_crossrefs(
-                doc_id, raw, known_doc_ids, heading_index, report
-            )
+            self._check_crossrefs(doc_id, raw, known_doc_ids, heading_index, report)
 
             # Check image references
             self._check_images(doc_id, raw, abs_path, doc_roots, report)
@@ -193,22 +188,26 @@ class Validator:
 
             # Check if target doc exists
             if target_id not in known_ids:
-                report.broken_links.append(BrokenLink(
-                    doc_id=doc_id,
-                    link=match.group(0),
-                    reason=f"Document '{target_id}' not found",
-                ))
+                report.broken_links.append(
+                    BrokenLink(
+                        doc_id=doc_id,
+                        link=match.group(0),
+                        reason=f"Document '{target_id}' not found",
+                    )
+                )
                 continue
 
             # Check anchor if present
             if anchor:
                 headings = heading_index.get(target_id, set())
                 if anchor not in headings:
-                    report.broken_links.append(BrokenLink(
-                        doc_id=doc_id,
-                        link=match.group(0),
-                        reason=f"Anchor '#{anchor}' not found in '{target_id}'",
-                    ))
+                    report.broken_links.append(
+                        BrokenLink(
+                            doc_id=doc_id,
+                            link=match.group(0),
+                            reason=f"Anchor '#{anchor}' not found in '{target_id}'",
+                        )
+                    )
 
     def _check_images(
         self,
@@ -240,10 +239,12 @@ class Validator:
                         found = True
                         break
                 if not found:
-                    report.missing_assets.append(MissingAsset(
-                        doc_id=doc_id,
-                        asset=img_path_str,
-                    ))
+                    report.missing_assets.append(
+                        MissingAsset(
+                            doc_id=doc_id,
+                            asset=img_path_str,
+                        )
+                    )
 
     @staticmethod
     def _check_diagrams(
@@ -263,26 +264,30 @@ class Validator:
 
         for i, block in enumerate(blocks):
             lines = [
-                l.strip()
-                for l in block.splitlines()
-                if l.strip() and not l.strip().startswith(("#", "//"))
+                raw_line.strip()
+                for raw_line in block.splitlines()
+                if raw_line.strip() and not raw_line.strip().startswith(("#", "//"))
             ]
 
             if not lines:
-                report.diagram_errors.append(DiagramError(
-                    doc_id=doc_id,
-                    block_index=i,
-                    error="Empty diagram block",
-                ))
+                report.diagram_errors.append(
+                    DiagramError(
+                        doc_id=doc_id,
+                        block_index=i,
+                        error="Empty diagram block",
+                    )
+                )
                 continue
 
             for line in lines:
                 if not edge_re.match(line) and not node_re.match(line):
-                    report.diagram_errors.append(DiagramError(
-                        doc_id=doc_id,
-                        block_index=i,
-                        error=f"Invalid syntax: '{line}'",
-                    ))
+                    report.diagram_errors.append(
+                        DiagramError(
+                            doc_id=doc_id,
+                            block_index=i,
+                            error=f"Invalid syntax: '{line}'",
+                        )
+                    )
 
     @staticmethod
     def _check_orphans(

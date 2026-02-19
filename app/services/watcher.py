@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
@@ -32,7 +32,7 @@ class _ChangeCollector(FileSystemEventHandler):
         # Split into folder names vs absolute paths
         self._ignored_names: set[str] = set()
         self._ignored_abs: set[Path] = set()
-        for entry in (ignored_paths or set()):
+        for entry in ignored_paths or set():
             p = Path(entry)
             if p.is_absolute():
                 self._ignored_abs.add(p.resolve())
@@ -94,9 +94,7 @@ class _ChangeCollector(FileSystemEventHandler):
 class DocWatcher:
     """Watches documentation roots for changes and triggers reloads."""
 
-    def __init__(
-        self, doc_roots: list[Path], ignored_paths: list[str] | None = None
-    ) -> None:
+    def __init__(self, doc_roots: list[Path], ignored_paths: list[str] | None = None) -> None:
         self._doc_roots = doc_roots
         self._ignored_paths: set[str] = set(ignored_paths or [])
         self._observer: Observer | None = None

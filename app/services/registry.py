@@ -18,14 +18,12 @@ MODULE_MANIFEST = "module.manifest.json"
 class DocRegistry:
     """Builds and holds the documentation tree from manifest files."""
 
-    def __init__(
-        self, doc_roots: list[Path], ignored_paths: list[str] | None = None
-    ) -> None:
+    def __init__(self, doc_roots: list[Path], ignored_paths: list[str] | None = None) -> None:
         self._doc_roots = doc_roots
         # Split ignored entries: folder names vs absolute paths
         self._ignored_names: set[str] = set()
         self._ignored_abs: set[Path] = set()
-        for entry in (ignored_paths or []):
+        for entry in ignored_paths or []:
             p = Path(entry)
             if p.is_absolute():
                 self._ignored_abs.add(p.resolve())
@@ -217,7 +215,9 @@ class DocRegistry:
         total_docs = sum(len(m.chapters) for m in tree.modules)
         log.info(
             "Auto-discovered %d module(s), %d doc(s) in %s",
-            len(tree.modules), total_docs, root,
+            len(tree.modules),
+            total_docs,
+            root,
         )
         return tree
 
@@ -244,7 +244,11 @@ class DocRegistry:
                 mod_title = " / ".join(rel.parts)
 
             module = self._make_auto_module(
-                mod_id, mod_title, directory, md_files, order=order_counter[0],
+                mod_id,
+                mod_title,
+                directory,
+                md_files,
+                order=order_counter[0],
             )
             tree.modules.append(module)
             order_counter[0] += 1

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }} — PGX Docs Studio</title>
-    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/main.css?v={{ request.app.version }}">
 </head>
 <body>
     <div class="layout">
@@ -62,6 +62,39 @@
         </main>
     </div>
 
+    <!-- Quick Switcher (Ctrl+P) -->
+    <div id="quick-switcher" class="quick-switcher" hidden role="dialog" aria-label="Búsqueda rápida de documentos">
+        <div class="qs-backdrop" id="qs-backdrop"></div>
+        <div class="qs-modal">
+            <div class="qs-input-wrap">
+                <span class="qs-search-icon">⌕</span>
+                <input type="text" id="qs-input" class="qs-input"
+                       placeholder="Buscar documento..." autocomplete="off" spellcheck="false">
+                <kbd class="qs-esc-hint">Esc</kbd>
+            </div>
+            <ul class="qs-results" id="qs-results" role="listbox"></ul>
+            <div class="qs-footer">
+                <span><kbd>↑↓</kbd> navegar</span>
+                <span><kbd>Enter</kbd> abrir</span>
+                <span><kbd>Esc</kbd> cerrar</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-overlay" class="loading-overlay" aria-hidden="true">
+        <div class="loading-card" role="status" aria-live="polite">
+            <div class="loading-title">Cargando documentación</div>
+            <div class="loading-message" id="loading-message">Preparando vista...</div>
+            <div class="loading-progress-track">
+                <div class="loading-progress-bar" id="loading-progress-bar"></div>
+            </div>
+            <div class="loading-meta">
+                <span id="loading-percent">0%</span>
+                <span id="loading-eta">Estimado: --</span>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ── Theme toggle ──
         function toggleTheme() {
@@ -75,6 +108,20 @@
         (function() {
             const saved = localStorage.getItem('pgxdocs-theme');
             if (saved) document.documentElement.setAttribute('data-theme', saved);
+            // Restore reading prefs (font-size, line-width, font-family)
+            try {
+                var rp = JSON.parse(localStorage.getItem('pgxdocs-reading-prefs') || '{}');
+                var root = document.documentElement;
+                if (rp.fontSize) root.style.setProperty('--prose-font-size', rp.fontSize + 'px');
+                if (rp.lineWidth) {
+                    var wmap = { narrow: '640px', normal: '100%', wide: '1100px' };
+                    root.style.setProperty('--prose-max-width', wmap[rp.lineWidth] || '100%');
+                }
+                if (rp.fontFamily) {
+                    var fmap = { sans: 'var(--font-sans)', serif: "'Georgia','Times New Roman',serif" };
+                    root.style.setProperty('--prose-font-family', fmap[rp.fontFamily] || fmap.sans);
+                }
+            } catch {}
         })();
 
         // ── Tree folder toggle ──
@@ -157,7 +204,7 @@
             panel.style.display = '';
             list.innerHTML = bm.map(function(b) {
                 return '<li class="bookmark-item">' +
-                    '<a href="/docs/' + b.doc_id + '">' + b.title + '</a>' +
+                    '<a href="/docs/' + b.doc_id + '" data-doc-link="1">' + b.title + '</a>' +
                     '<button class="bookmark-remove" onclick="removeBookmark(\'' + b.doc_id + '\')" title="Quitar">✕</button>' +
                     '</li>';
             }).join('');
@@ -198,6 +245,333 @@
                     history.pushState(null, '', this.getAttribute('href'));
                 }
             });
+        });
+
+        // ── Quick Switcher (Ctrl+P) ──
+        (function() {
+            var qs = document.getElementById('quick-switcher');
+            var qsInput = document.getElementById('qs-input');
+            var qsResults = document.getElementById('qs-results');
+            var qsBackdrop = document.getElementById('qs-backdrop');
+            if (!qs || !qsInput) return;
+
+            var allDocs = [];
+            var selectedIdx = 0;
+
+            function escHtml(s) {
+                return String(s)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            }
+
+            function openSwitcher() {
+                if (!allDocs.length) {
+                    fetch('/api/docs-list')
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) { allDocs = data; renderResults(''); })
+                        .catch(function() {});
+                } else {
+                    renderResults('');
+                }
+                qs.hidden = false;
+                qsInput.value = '';
+                setTimeout(function() { qsInput.focus(); }, 0);
+            }
+
+            function closeSwitcher() {
+                qs.hidden = true;
+            }
+
+            function renderResults(query) {
+                var q = query.toLowerCase().trim();
+                var filtered = q
+                    ? allDocs.filter(function(d) {
+                        return d.title.toLowerCase().includes(q)
+                            || d.module_title.toLowerCase().includes(q)
+                            || d.doc_id.toLowerCase().includes(q);
+                    })
+                    : allDocs;
+                selectedIdx = 0;
+                var slice = filtered.slice(0, 12);
+                qsResults.innerHTML = slice.map(function(d, i) {
+                    return '<li class="qs-item' + (i === 0 ? ' qs-selected' : '') + '"'
+                        + ' data-doc-id="' + escHtml(d.doc_id) + '"'
+                        + ' role="option">'
+                        + '<span class="qs-item-title">' + escHtml(d.title) + '</span>'
+                        + '<span class="qs-item-module">' + escHtml(d.module_title) + '</span>'
+                        + '</li>';
+                }).join('');
+            }
+
+            function highlightItem(idx) {
+                var items = qsResults.querySelectorAll('.qs-item');
+                items.forEach(function(el, i) {
+                    el.classList.toggle('qs-selected', i === idx);
+                });
+                selectedIdx = idx;
+                if (items[idx]) items[idx].scrollIntoView({ block: 'nearest' });
+            }
+
+            function navigateToSelected() {
+                var items = qsResults.querySelectorAll('.qs-item');
+                var item = items[selectedIdx];
+                if (!item) return;
+                var docId = item.getAttribute('data-doc-id');
+                closeSwitcher();
+                navigateWithRealProgress(new URL('/docs/' + docId, window.location.origin));
+            }
+
+            qsInput.addEventListener('input', function() {
+                renderResults(qsInput.value);
+            });
+
+            qsInput.addEventListener('keydown', function(e) {
+                var items = qsResults.querySelectorAll('.qs-item');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    highlightItem(Math.min(selectedIdx + 1, items.length - 1));
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    highlightItem(Math.max(selectedIdx - 1, 0));
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    navigateToSelected();
+                } else if (e.key === 'Escape') {
+                    closeSwitcher();
+                }
+            });
+
+            qsResults.addEventListener('click', function(e) {
+                var item = e.target.closest('.qs-item');
+                if (!item) return;
+                var docId = item.getAttribute('data-doc-id');
+                closeSwitcher();
+                navigateWithRealProgress(new URL('/docs/' + docId, window.location.origin));
+            });
+
+            qsBackdrop.addEventListener('click', closeSwitcher);
+
+            document.addEventListener('keydown', function(e) {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+                    e.preventDefault();
+                    if (qs.hidden) { openSwitcher(); } else { closeSwitcher(); }
+                }
+            });
+        })();
+
+        // ── Global loading overlay for internal navigation ──
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingMessage = document.getElementById('loading-message');
+        const loadingBar = document.getElementById('loading-progress-bar');
+        const loadingPercent = document.getElementById('loading-percent');
+        const loadingEta = document.getElementById('loading-eta');
+
+        let loadingTimer = null;
+        let loadingStartedAt = 0;
+        let loadingVisible = false;
+        let isProgrammaticNavigation = false;
+
+        function setLoadingUi(progress, message, etaSeconds) {
+            const safeProgress = Math.max(0, Math.min(100, Math.floor(progress || 0)));
+            loadingBar.style.width = safeProgress + '%';
+            loadingPercent.textContent = safeProgress + '%';
+            loadingMessage.textContent = message || 'Preparando vista...';
+            if (typeof etaSeconds === 'number') {
+                loadingEta.textContent = 'Estimado: ' + Math.max(0, etaSeconds).toFixed(1) + 's';
+            } else {
+                loadingEta.textContent = 'Estimado: --';
+            }
+        }
+
+        function showLoadingOverlay() {
+            if (!loadingOverlay || loadingVisible) return;
+            loadingVisible = true;
+            loadingStartedAt = Date.now();
+            let progress = 4;
+
+            loadingOverlay.classList.add('is-visible');
+            loadingOverlay.setAttribute('aria-hidden', 'false');
+            setLoadingUi(progress, 'Preparando solicitud...', null);
+
+            function tick() {
+                if (!loadingVisible) return;
+                const elapsed = Date.now() - loadingStartedAt;
+                if (elapsed < 500) {
+                    progress = Math.min(35, progress + 3.5);
+                } else if (elapsed < 1500) {
+                    progress = Math.min(72, progress + 2.2);
+                } else {
+                    progress = Math.min(93, progress + 0.8);
+                }
+
+                const etaSeconds = Math.max(0.2, (100 - progress) / 28);
+                setLoadingUi(progress, 'Cargando...', etaSeconds);
+            }
+
+            loadingTimer = setInterval(tick, 120);
+        }
+
+        function stopLoadingTimer() {
+            if (loadingTimer) {
+                clearInterval(loadingTimer);
+                loadingTimer = null;
+            }
+        }
+
+        function hideLoadingOverlay() {
+            if (!loadingOverlay) return;
+            loadingVisible = false;
+            stopLoadingTimer();
+            setLoadingUi(100, 'Listo', 0.0);
+            loadingOverlay.classList.add('is-hiding');
+            setTimeout(function() {
+                if (loadingVisible) return;
+                loadingOverlay.classList.remove('is-visible');
+                loadingOverlay.classList.remove('is-hiding');
+                loadingOverlay.setAttribute('aria-hidden', 'true');
+            }, 200);
+        }
+
+        function shouldHandleInternalLink(anchor) {
+            if (!anchor || !anchor.href) return false;
+            if (anchor.target && anchor.target !== '_self') return false;
+            if (anchor.hasAttribute('download')) return false;
+            if (anchor.getAttribute('href').startsWith('#')) return false;
+            const url = new URL(anchor.href, window.location.origin);
+            if (url.origin !== window.location.origin) return false;
+            return !url.pathname.startsWith('/static/');
+        }
+
+        function isDocPath(pathname) {
+            return /^\/docs\/[^\/]+\/[^\/]+$/.test(pathname);
+        }
+
+        async function navigateWithRealProgress(targetUrl) {
+            const moduleId = targetUrl.pathname.split('/')[2];
+            const chapterId = targetUrl.pathname.split('/')[3];
+            if (!moduleId || !chapterId) {
+                window.location.assign(targetUrl.href);
+                return;
+            }
+
+            stopLoadingTimer();
+
+            // Show overlay immediately.
+            if (!loadingVisible) {
+                loadingVisible = true;
+                loadingOverlay.classList.remove('is-hiding');
+                loadingOverlay.classList.add('is-visible');
+                loadingOverlay.setAttribute('aria-hidden', 'false');
+                setLoadingUi(2, 'Preparando documento...', null);
+            }
+
+            // Wait for 2 animation frames so the browser actually paints the overlay
+            // before we start the fetch. Without this, fast local requests complete in
+            // < 4ms — before the browser ever renders a single frame — making the
+            // overlay invisible even though it was added to the DOM.
+            await new Promise(function(r) { requestAnimationFrame(function() { requestAnimationFrame(r); }); });
+
+            const overlayShownAt = Date.now();
+            const MIN_DISPLAY_MS = 400;
+
+            try {
+                const startResp = await fetch(
+                    '/api/docs/' + encodeURIComponent(moduleId) + '/' + encodeURIComponent(chapterId) + '/prepare',
+                    {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json' },
+                    }
+                );
+                if (!startResp.ok) {
+                    throw new Error('No se pudo iniciar la preparación');
+                }
+                const startPayload = await startResp.json();
+                const jobId = startPayload.job_id;
+                if (!jobId) {
+                    throw new Error('Respuesta inválida de preparación');
+                }
+
+                let done = false;
+                while (!done) {
+                    const statusResp = await fetch('/api/prepare/' + encodeURIComponent(jobId), {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store',
+                    });
+                    if (!statusResp.ok) {
+                        throw new Error('No se pudo consultar el progreso');
+                    }
+
+                    const statusPayload = await statusResp.json();
+                    const progress = Number(statusPayload.progress || 0);
+                    const message = statusPayload.message || 'Procesando...';
+                    const etaSeconds = (typeof statusPayload.eta_seconds === 'number')
+                        ? statusPayload.eta_seconds
+                        : null;
+
+                    setLoadingUi(progress, message, etaSeconds);
+
+                    if (statusPayload.status === 'completed') {
+                        done = true;
+                        setLoadingUi(100, 'Documento listo...', 0.0);
+                    } else if (statusPayload.status === 'failed') {
+                        throw new Error(statusPayload.error || 'La preparación falló');
+                    } else {
+                        await new Promise(function(resolve) { setTimeout(resolve, 80); });
+                    }
+                }
+
+                // Ensure overlay stays visible for at least MIN_DISPLAY_MS so the
+                // user always gets readable feedback, even for cached documents.
+                const elapsed = Date.now() - overlayShownAt;
+                if (elapsed < MIN_DISPLAY_MS) {
+                    await new Promise(function(r) { setTimeout(r, MIN_DISPLAY_MS - elapsed); });
+                }
+
+                isProgrammaticNavigation = true;
+                window.location.assign(targetUrl.href);
+            } catch (err) {
+                setLoadingUi(100, 'No se pudo preprocesar. Abriendo documento...', 0.0);
+                const elapsed = Date.now() - overlayShownAt;
+                const wait = Math.max(300, MIN_DISPLAY_MS - elapsed);
+                setTimeout(function() {
+                    isProgrammaticNavigation = true;
+                    window.location.assign(targetUrl.href);
+                }, wait);
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (e.defaultPrevented) return;
+            if (e.button !== 0) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const anchor = e.target.closest('a');
+            if (!shouldHandleInternalLink(anchor)) return;
+            const url = new URL(anchor.href, window.location.origin);
+
+            if (isDocPath(url.pathname)) {
+                e.preventDefault();
+                navigateWithRealProgress(url);
+                return;
+            }
+
+            showLoadingOverlay();
+        }, true);
+
+        document.addEventListener('submit', function(e) {
+            const form = e.target;
+            if (!form || form.method.toLowerCase() !== 'get') return;
+            showLoadingOverlay();
+        }, true);
+
+        window.addEventListener('beforeunload', function() {
+            if (isProgrammaticNavigation || loadingVisible) {
+                showLoadingOverlay();
+            }
+        });
+
+        window.addEventListener('pageshow', function() {
+            hideLoadingOverlay();
         });
     </script>
 </body>

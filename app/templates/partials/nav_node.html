@@ -13,7 +13,9 @@
         <ul class="tree-chapters">
             {% for chapter in node.module.chapters %}
             <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
-                <a href="/docs/{{ chapter.doc_id }}" style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
+                <a href="/docs/{{ chapter.doc_id }}"
+                   data-doc-link="1"
+                   style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
                     <span class="chapter-icon">📄</span>
                     {{ chapter.title }}
                 </a>
@@ -57,7 +59,9 @@
     <ul class="tree-chapters">
         {% for chapter in node.module.chapters %}
         <li class="tree-chapter{% if chapter.doc_id == active_doc_id %} active{% endif %}">
-            <a href="/docs/{{ chapter.doc_id }}" style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
+            <a href="/docs/{{ chapter.doc_id }}"
+               data-doc-link="1"
+               style="padding-left: {{ (depth + 1) * 16 + 24 }}px">
                 <span class="chapter-icon">📄</span>
                 {{ chapter.title }}
             </a>

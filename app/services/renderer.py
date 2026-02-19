@@ -2,31 +2,65 @@
 
 from __future__ import annotations
 
+import html as _html_lib
 import re
 from typing import TYPE_CHECKING
 
 import bleach
 from markdown_it import MarkdownIt
+from pygments import highlight as _pygments_highlight
+from pygments.formatters import HtmlFormatter as _HtmlFormatter
+from pygments.lexers import get_lexer_by_name as _get_lexer_by_name
+from pygments.lexers.special import TextLexer as _TextLexer
 
 from app.models.doc import Heading
 from app.services.diagrams import DiagramRenderer
-from app.services.loader import DocLoader
 
 if TYPE_CHECKING:
     from app.services.registry import DocRegistry
 
 # Bleach configuration
 ALLOWED_TAGS = [
-    "h1", "h2", "h3", "h4", "h5", "h6",
-    "p", "a", "ul", "ol", "li",
-    "code", "pre", "blockquote",
-    "em", "strong", "del", "s",
-    "img", "figure", "figcaption",
-    "table", "thead", "tbody", "tfoot", "tr", "th", "td",
-    "hr", "br", "div", "span",
-    "sup", "sub", "abbr",
-    "details", "summary",
-    "dl", "dt", "dd",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "p",
+    "a",
+    "ul",
+    "ol",
+    "li",
+    "code",
+    "pre",
+    "blockquote",
+    "em",
+    "strong",
+    "del",
+    "s",
+    "img",
+    "figure",
+    "figcaption",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "hr",
+    "br",
+    "div",
+    "span",
+    "sup",
+    "sub",
+    "abbr",
+    "details",
+    "summary",
+    "dl",
+    "dt",
+    "dd",
 ]
 
 ALLOWED_ATTRS = {
@@ -38,18 +72,31 @@ ALLOWED_ATTRS = {
     "span": ["class"],
     "th": ["align", "colspan", "rowspan"],
     "td": ["align", "colspan", "rowspan"],
-    "h1": ["id"], "h2": ["id"], "h3": ["id"],
-    "h4": ["id"], "h5": ["id"], "h6": ["id"],
+    "h1": ["id"],
+    "h2": ["id"],
+    "h3": ["id"],
+    "h4": ["id"],
+    "h5": ["id"],
+    "h6": ["id"],
     "details": ["open"],
     "abbr": ["title"],
 }
 
 # Crossref pattern
-CROSSREF_RE = re.compile(r"\[\[(Doc|Class|BP|Url):([^\]]+)\]\]")
+CROSSREF_RE = re.compile(r"\[\[(Doc|Class|BP|Url|UE|UAPI):([^\]]+)\]\]")
 
 # pgxgraph block pattern
 PGXGRAPH_BLOCK_RE = re.compile(
     r"```pgxgraph\s*\n(.*?)```",
+    re.DOTALL,
+)
+
+# YAML frontmatter: strip before rendering
+FRONTMATTER_RE = re.compile(r"^---\s*\n.*?\n---\s*\n", re.DOTALL)
+
+# Pattern matching <pre><code class="language-XXX">...</code></pre> after markdown-it render
+_CODE_BLOCK_RE = re.compile(
+    r'<pre><code(?:\s+class="language-([^"]*)")?>(.*?)</code></pre>',
     re.DOTALL,
 )
 
@@ -68,8 +115,11 @@ class Renderer:
         self._md.enable("table")
 
     def render(self, markdown_text: str, current_doc_id: str = "") -> str:
-        """Full render pipeline: diagrams → crossrefs → markdown → heading IDs → sanitize → reinsert diagrams."""
+        """Render markdown with diagrams, crossrefs, headings, and sanitization."""
         text = markdown_text
+
+        # 0. Strip YAML frontmatter if present
+        text = FRONTMATTER_RE.sub("", text, count=1)
 
         # 1. Extract pgxgraph blocks and replace with placeholders
         #    (rendered SVGs are reinserted after sanitization to avoid bleach stripping them)
@@ -93,6 +143,9 @@ class Renderer:
             strip=True,
         )
 
+        # 5b. Apply syntax highlighting after sanitization
+        html = self._apply_syntax_highlighting(html)
+
         # 6. Reinsert rendered diagrams (SVGs) after sanitization
         for placeholder_id, diagram_html in diagram_map.items():
             html = html.replace(
@@ -113,8 +166,7 @@ class Renderer:
                 continue
             indent = "  " * (h.level - 1)
             lines.append(
-                f'{indent}<li class="toc-h{h.level}">'
-                f'<a href="#{h.anchor}">{h.text}</a></li>'
+                f'{indent}<li class="toc-h{h.level}"><a href="#{h.anchor}">{h.text}</a></li>'
             )
         lines.append("</ul></nav>")
         return "\n".join(lines)
@@ -153,15 +205,40 @@ class Renderer:
 
             elif ref_type == "Url":
                 css = "crossref crossref-url"
-                return f'<a href="{target_base}" class="{css}" rel="noopener noreferrer" target="_blank">{target_base}</a>'
+                return (
+                    f'<a href="{target_base}" class="{css}" '
+                    f'rel="noopener noreferrer" target="_blank">{target_base}</a>'
+                )
+
+            elif ref_type == "UE":
+                css = "crossref crossref-ue"
+                url = (
+                    "https://dev.epicgames.com/documentation/en-us/unreal-engine/"
+                    + target_base
+                )
+                return (
+                    f'<a href="{url}" class="{css}" '
+                    f'target="_blank" rel="noopener noreferrer" '
+                    f'title="Unreal Engine Docs">{target_base}</a>'
+                )
+
+            elif ref_type == "UAPI":
+                css = "crossref crossref-ue"
+                url = (
+                    "https://dev.epicgames.com/documentation/en-us/unreal-engine/API/"
+                    + target_base
+                )
+                return (
+                    f'<a href="{url}" class="{css}" '
+                    f'target="_blank" rel="noopener noreferrer" '
+                    f'title="UE API: {target_base}">{target_base.split("/")[-1]}</a>'
+                )
 
             return match.group(0)
 
         return CROSSREF_RE.sub(_replace, text)
 
-    def _extract_and_render_diagrams(
-        self, text: str, diagram_map: dict[str, str]
-    ) -> str:
+    def _extract_and_render_diagrams(self, text: str, diagram_map: dict[str, str]) -> str:
         """Extract pgxgraph blocks, render them, store in map, replace with safe placeholders."""
         counter = 0
 
@@ -178,19 +255,51 @@ class Renderer:
                 lines = block_content.splitlines()
                 edges_html = "\n".join(
                     f"<div class='diagram-edge'>{line.strip()}</div>"
-                    for line in lines if line.strip()
+                    for line in lines
+                    if line.strip()
                 )
                 diagram_html = (
                     '<div class="diagram-block">'
                     '<div class="diagram-header">Dependency Graph</div>'
                     f'<div class="diagram-content">\n{edges_html}\n</div>'
-                    '</div>'
+                    "</div>"
                 )
 
             diagram_map[placeholder_id] = diagram_html
             return f'<div class="diagram-placeholder" id="{placeholder_id}"></div>'
 
         return PGXGRAPH_BLOCK_RE.sub(_replace, text)
+
+    @staticmethod
+    def _apply_syntax_highlighting(html: str) -> str:
+        """Replace fenced code blocks with Pygments-highlighted HTML."""
+
+        def _replace(match: re.Match) -> str:
+            lang = (match.group(1) or "").strip()
+            code_escaped = match.group(2)
+            code = _html_lib.unescape(code_escaped)
+
+            # Mermaid: pass raw source to client-side renderer
+            if lang == "mermaid":
+                safe_code = _html_lib.escape(code)
+                return f'<div class="mermaid">{safe_code}</div>'
+
+            try:
+                lexer = _get_lexer_by_name(lang, stripall=False) if lang else _TextLexer()
+            except Exception:
+                lexer = _TextLexer()
+
+            formatter = _HtmlFormatter(nowrap=True)
+            highlighted = _pygments_highlight(code, lexer, formatter)
+
+            lang_attr = f' data-lang="{lang}"' if lang else ""
+            return (
+                f'<pre class="code-block"{lang_attr}>'
+                f"<code>{highlighted}</code>"
+                f"</pre>"
+            )
+
+        return _CODE_BLOCK_RE.sub(_replace, html)
 
     @staticmethod
     def _inject_heading_ids(html: str) -> str:
@@ -202,7 +311,7 @@ class Renderer:
             # Strip any HTML tags for the slug
             plain = re.sub(r"<[^>]+>", "", content)
             slug = _slugify(plain)
-            return f"<{tag} id=\"{slug}\">{content}</{tag}>"
+            return f'<{tag} id="{slug}">{content}</{tag}>'
 
         return re.sub(
             r"<(h[1-6])>(.*?)</\1>",

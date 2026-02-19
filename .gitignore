@@ -9,6 +9,11 @@ build/
 
 # Cache / generated
 .pgxdocs/
+.pgxdocs/cache/
+*.db
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
 
 # IDE / tools
 .idea/

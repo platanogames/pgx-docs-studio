@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 import subprocess
 import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
 import webbrowser
 import winreg
 from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from app.launcher_config import LauncherConfig, PresetProfile
 
 logging.basicConfig(
     level=logging.INFO,
@@ -125,15 +125,9 @@ def open_in_browser(url: str, browser_choice: str, browsers: list[tuple[str, str
 
 
 # ---------------------------------------------------------------------------
-# Launcher Config (import from app module)
-# ---------------------------------------------------------------------------
-sys.path.insert(0, str(PROJECT_ROOT))
-from app.launcher_config import LauncherConfig, PresetProfile
-
-
-# ---------------------------------------------------------------------------
 # Main Window
 # ---------------------------------------------------------------------------
+
 
 class LauncherApp(tk.Tk):
     """PGX Docs Studio desktop launcher."""
@@ -273,8 +267,12 @@ class LauncherApp(tk.Tk):
         # Title row
         title_frame = ttk.Frame(main, style="Dark.TFrame")
         title_frame.pack(fill=tk.X, pady=(0, 8))
-        ttk.Label(title_frame, text="\u25C6 PGX Docs Studio", style="Header.TLabel",
-                  font=("Segoe UI", 14, "bold")).pack(side=tk.LEFT)
+        ttk.Label(
+            title_frame,
+            text="\u25c6 PGX Docs Studio",
+            style="Header.TLabel",
+            font=("Segoe UI", 14, "bold"),
+        ).pack(side=tk.LEFT)
 
         # --- Presets section ---
         self._build_preset_section(main)
@@ -324,10 +322,12 @@ class LauncherApp(tk.Tk):
         self._preset_combo.pack(side=tk.LEFT, padx=(0, 6))
         self._preset_combo.bind("<<ComboboxSelected>>", self._on_preset_changed)
 
-        ttk.Button(frame, text="+", style="Small.TButton", width=3,
-                   command=self._add_preset).pack(side=tk.LEFT, padx=2)
-        ttk.Button(frame, text="\u2212", style="Small.TButton", width=3,
-                   command=self._remove_preset).pack(side=tk.LEFT, padx=2)
+        ttk.Button(frame, text="+", style="Small.TButton", width=3, command=self._add_preset).pack(
+            side=tk.LEFT, padx=2
+        )
+        ttk.Button(
+            frame, text="\u2212", style="Small.TButton", width=3, command=self._remove_preset
+        ).pack(side=tk.LEFT, padx=2)
 
     def _build_listbox_section(
         self,
@@ -362,10 +362,12 @@ class LauncherApp(tk.Tk):
 
         btn_frame = ttk.Frame(inner, style="Dark.TFrame")
         btn_frame.pack(side=tk.RIGHT, fill=tk.Y)
-        ttk.Button(btn_frame, text="A\u00f1adir", style="Small.TButton",
-                   command=add_cmd).pack(fill=tk.X, pady=(0, 3))
-        ttk.Button(btn_frame, text="Eliminar", style="Small.TButton",
-                   command=remove_cmd).pack(fill=tk.X)
+        ttk.Button(btn_frame, text="A\u00f1adir", style="Small.TButton", command=add_cmd).pack(
+            fill=tk.X, pady=(0, 3)
+        )
+        ttk.Button(btn_frame, text="Eliminar", style="Small.TButton", command=remove_cmd).pack(
+            fill=tk.X
+        )
 
     def _build_server_section(self, parent: ttk.Frame) -> None:
         lf = ttk.LabelFrame(parent, text="Servidor", style="Dark.TLabelframe", padding=6)
@@ -408,11 +410,16 @@ class LauncherApp(tk.Tk):
         self._status_frame.pack(side=tk.LEFT)
 
         self._status_dot = tk.Canvas(
-            self._status_frame, width=14, height=14,
-            bg=COLORS["bg_primary"], highlightthickness=0,
+            self._status_frame,
+            width=14,
+            height=14,
+            bg=COLORS["bg_primary"],
+            highlightthickness=0,
         )
         self._status_dot.pack(side=tk.LEFT, padx=(0, 6))
-        self._status_dot_id = self._status_dot.create_oval(2, 2, 12, 12, fill=COLORS["error"], outline="")
+        self._status_dot_id = self._status_dot.create_oval(
+            2, 2, 12, 12, fill=COLORS["error"], outline=""
+        )
 
         self._status_label = ttk.Label(self._status_frame, text="Detenido", style="Status.TLabel")
         self._status_label.pack(side=tk.LEFT)
@@ -420,7 +427,7 @@ class LauncherApp(tk.Tk):
         # Launch button
         self._launch_btn = ttk.Button(
             frame,
-            text="\u25B6  Abrir Documentaci\u00f3n",
+            text="\u25b6  Abrir Documentaci\u00f3n",
             style="Accent.TButton",
             command=self._toggle_server,
         )
@@ -515,7 +522,9 @@ class LauncherApp(tk.Tk):
     def _remove_preset(self) -> None:
         name = self._preset_var.get()
         if name == "default":
-            messagebox.showwarning("Preset", "No se puede eliminar el preset por defecto.", parent=self)
+            messagebox.showwarning(
+                "Preset", "No se puede eliminar el preset por defecto.", parent=self
+            )
             return
         if len(self._config.presets) <= 1:
             return
@@ -531,7 +540,9 @@ class LauncherApp(tk.Tk):
     # ------------------------------------------------------------------
 
     def _add_doc_root(self) -> None:
-        path = filedialog.askdirectory(title="Seleccionar carpeta de documentaci\u00f3n", parent=self)
+        path = filedialog.askdirectory(
+            title="Seleccionar carpeta de documentaci\u00f3n", parent=self
+        )
         if path:
             self._doc_roots_listbox.insert(tk.END, path)
             self._save_ui_to_preset()
@@ -572,7 +583,9 @@ class LauncherApp(tk.Tk):
     def _restart_if_running(self) -> None:
         """Restart the server if it's currently running (config changed)."""
         if self._running:
-            self._log_append("Configuraci\u00f3n modificada \u2014 reiniciando servidor...\n", "warning")
+            self._log_append(
+                "Configuraci\u00f3n modificada \u2014 reiniciando servidor...\n", "warning"
+            )
             self._restart_server()
 
     def _restart_server(self) -> None:
@@ -670,8 +683,8 @@ class LauncherApp(tk.Tk):
 
     def _health_polling(self) -> None:
         """Poll /status endpoint every 2s while server is running."""
-        import urllib.request
         import urllib.error
+        import urllib.request
 
         preset = self._config.active
         url = f"http://{preset.host}:{preset.port}/status"
@@ -706,11 +719,11 @@ class LauncherApp(tk.Tk):
         if running:
             self._status_dot.itemconfig(self._status_dot_id, fill=COLORS["success"])
             self._status_label.configure(text="Ejecutando", foreground=COLORS["success"])
-            self._launch_btn.configure(text="\u25A0  Detener Servidor")
+            self._launch_btn.configure(text="\u25a0  Detener Servidor")
         else:
             self._status_dot.itemconfig(self._status_dot_id, fill=COLORS["error"])
             self._status_label.configure(text="Detenido", foreground=COLORS["error"])
-            self._launch_btn.configure(text="\u25B6  Abrir Documentaci\u00f3n")
+            self._launch_btn.configure(text="\u25b6  Abrir Documentaci\u00f3n")
 
     def _log_append(self, text: str, tag: str = "info") -> None:
         self._log_text.configure(state=tk.NORMAL)
@@ -812,6 +825,7 @@ class LauncherApp(tk.Tk):
 # Input dialog (themed)
 # ---------------------------------------------------------------------------
 
+
 class _InputDialog(tk.Toplevel):
     """Simple themed input dialog."""
 
@@ -827,7 +841,9 @@ class _InputDialog(tk.Toplevel):
         self.result: str | None = None
 
         ttk.Label(
-            self, text=prompt, style="Dark.TLabel",
+            self,
+            text=prompt,
+            style="Dark.TLabel",
         ).pack(padx=16, pady=(16, 6), anchor=tk.W)
 
         self._entry_var = tk.StringVar()
@@ -838,10 +854,12 @@ class _InputDialog(tk.Toplevel):
 
         btn_frame = ttk.Frame(self, style="Dark.TFrame")
         btn_frame.pack(pady=(0, 12))
-        ttk.Button(btn_frame, text="Aceptar", style="Accent.TButton",
-                   command=self._on_ok).pack(side=tk.LEFT, padx=4)
-        ttk.Button(btn_frame, text="Cancelar", style="Small.TButton",
-                   command=self._on_cancel).pack(side=tk.LEFT, padx=4)
+        ttk.Button(btn_frame, text="Aceptar", style="Accent.TButton", command=self._on_ok).pack(
+            side=tk.LEFT, padx=4
+        )
+        ttk.Button(btn_frame, text="Cancelar", style="Small.TButton", command=self._on_cancel).pack(
+            side=tk.LEFT, padx=4
+        )
 
         self.bind("<Escape>", self._on_cancel)
 

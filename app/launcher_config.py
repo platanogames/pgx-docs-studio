@@ -111,8 +111,8 @@ class LauncherConfig:
         """Write a .env file with PGXDOCS_* variables for the server."""
         preset = self.active
         lines = [
-            f'PGXDOCS_DOC_ROOTS={json.dumps(preset.doc_roots)}',
-            f'PGXDOCS_IGNORED_PATHS={json.dumps(preset.ignored_paths)}',
+            f"PGXDOCS_DOC_ROOTS={json.dumps(preset.doc_roots)}",
+            f"PGXDOCS_IGNORED_PATHS={json.dumps(preset.ignored_paths)}",
             f"PGXDOCS_HOST={preset.host}",
             f"PGXDOCS_PORT={preset.port}",
         ]

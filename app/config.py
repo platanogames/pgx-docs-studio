@@ -1,12 +1,21 @@
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
 from pydantic_settings import BaseSettings
+
+
+def _read_app_version() -> str:
+    try:
+        return version("pgx-docs-studio")
+    except PackageNotFoundError:
+        return "0.1.0"
 
 
 class Settings(BaseSettings):
     """PGX Docs Studio configuration."""
 
     app_title: str = "PGX Docs Studio"
-    app_version: str = "0.1.0"
+    app_version: str = _read_app_version()
 
     # Documentation roots (absolute or relative to project root)
     doc_roots: list[str] = ["Docs/PGX"]

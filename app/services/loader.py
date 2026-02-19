@@ -7,6 +7,8 @@ import logging
 import re
 from pathlib import Path
 
+import yaml
+
 from app.models.doc import DocRecord, Heading
 
 log = logging.getLogger("pgxdocs.loader")
@@ -17,6 +19,9 @@ CROSSREF_RE = re.compile(r"\[\[(Doc|Class|BP|Url):([^\]]+)\]\]")
 # Regex for pgxgraph fenced blocks
 PGXGRAPH_OPEN_RE = re.compile(r"^```pgxgraph\s*$", re.MULTILINE)
 PGXGRAPH_CLOSE_RE = re.compile(r"^```\s*$", re.MULTILINE)
+
+# YAML frontmatter block: ---\n...\n---
+FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
 class DocLoader:
@@ -34,6 +39,8 @@ class DocLoader:
             log.error("Cannot read %s: %s", abs_path, exc)
             return None
 
+        frontmatter, body = self._parse_frontmatter(raw)
+
         parts = doc_id.split("/", 1)
         module_id = parts[0] if len(parts) > 1 else ""
         chapter_id = parts[1] if len(parts) > 1 else parts[0]
@@ -45,8 +52,10 @@ class DocLoader:
             module_id=module_id,
             chapter_id=chapter_id,
             abs_path=abs_path,
-            title=self._extract_title(raw),
-            headings=self._extract_headings(raw),
+            title=str(frontmatter.get("title") or "") or self._extract_title(body),
+            headings=self._extract_headings(body),
+            tags=[str(t) for t in frontmatter.get("tags", [])],
+            status=str(frontmatter.get("status", "")),
             modified_time=stat.st_mtime,
             content_hash=hashlib.md5(raw.encode()).hexdigest(),
         )
@@ -68,12 +77,14 @@ class DocLoader:
             anchor = None
             if "#" in target:
                 target, anchor = target.rsplit("#", 1)
-            results.append({
-                "type": ref_type,
-                "target": target,
-                "anchor": anchor,
-                "raw": match.group(0),
-            })
+            results.append(
+                {
+                    "type": ref_type,
+                    "target": target,
+                    "anchor": anchor,
+                    "raw": match.group(0),
+                }
+            )
         return results
 
     @staticmethod
@@ -98,6 +109,20 @@ class DocLoader:
     # ------------------------------------------------------------------
     # Internal
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _parse_frontmatter(text: str) -> tuple[dict, str]:
+        """Parse optional YAML frontmatter; return (data_dict, remaining_text)."""
+        match = FRONTMATTER_RE.match(text)
+        if not match:
+            return {}, text
+        try:
+            data = yaml.safe_load(match.group(1)) or {}
+            if not isinstance(data, dict):
+                data = {}
+        except Exception:
+            data = {}
+        return data, text[match.end():]
 
     @staticmethod
     def _extract_title(text: str) -> str:
@@ -125,11 +150,13 @@ class DocLoader:
                     continue
                 title = stripped[level:].strip()
                 if title:
-                    headings.append(Heading(
-                        level=level,
-                        text=title,
-                        anchor=_slugify(title),
-                    ))
+                    headings.append(
+                        Heading(
+                            level=level,
+                            text=title,
+                            anchor=_slugify(title),
+                        )
+                    )
         return headings
 
 

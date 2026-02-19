@@ -1,36 +1,123 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="home">
-    <div class="home-hero">
-        <h1>PGX Docs Studio</h1>
-        <p class="home-subtitle">Documentation viewer for PGX Framework (Unreal Engine)</p>
-    </div>
+<div class="dashboard">
 
-    <div class="home-grid">
-        {% for module in modules %}
-        <div class="home-card">
-            <div class="home-card-header">
-                <span class="module-icon">📁</span>
-                <h3>{{ module.title }}</h3>
+    <div class="dash-hero">
+        <div class="dash-hero-text">
+            <h1 class="dash-title">PGX Docs Studio</h1>
+            <p class="dash-subtitle">Documentation viewer for PGX Framework — Unreal Engine</p>
+        </div>
+        <div class="dash-stats">
+            <div class="dash-stat">
+                <span class="dash-stat-num">{{ modules|length }}</span>
+                <span class="dash-stat-label">Módulos</span>
             </div>
-            <ul class="home-card-chapters">
-                {% for chapter in module.chapters %}
-                <li><a href="/docs/{{ chapter.doc_id }}">{{ chapter.title }}</a></li>
-                {% endfor %}
-            </ul>
-            <div class="home-card-meta">
-                {{ module.chapters|length }} chapter{{ 's' if module.chapters|length != 1 }}
+            <div class="dash-stat">
+                <span class="dash-stat-num">{{ total_docs }}</span>
+                <span class="dash-stat-label">Documentos</span>
             </div>
         </div>
-        {% endfor %}
     </div>
 
-    {% if not modules %}
-    <div class="home-empty">
-        <p>No documentation modules found.</p>
-        <p class="home-hint">Add modules to your doc root and create manifest files.</p>
+    <div class="dash-body">
+
+        <!-- Recently modified (server-side by mtime) -->
+        {% if recent_docs %}
+        <section class="dash-section">
+            <h2 class="dash-section-title">
+                <span class="dash-section-icon">⟳</span> Modificados recientemente
+            </h2>
+            <div class="dash-cards">
+                {% for d in recent_docs %}
+                <a class="dash-card" href="/docs/{{ d.doc_id }}" data-doc-link="1">
+                    <div class="dash-card-title">{{ d.title }}</div>
+                    <div class="dash-card-meta">{{ d.module_title }}</div>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- Recently viewed (localStorage) -->
+        <section class="dash-section" id="recently-viewed-section" style="display:none">
+            <h2 class="dash-section-title">
+                <span class="dash-section-icon">◷</span> Vistos recientemente
+            </h2>
+            <div class="dash-cards" id="recently-viewed-cards"></div>
+        </section>
+
+        <!-- Bookmarks (localStorage) -->
+        <section class="dash-section" id="dash-bookmarks-section" style="display:none">
+            <h2 class="dash-section-title">
+                <span class="dash-section-icon">★</span> Marcadores
+            </h2>
+            <div class="dash-cards" id="dash-bookmarks-cards"></div>
+        </section>
+
+        <!-- All modules -->
+        <section class="dash-section">
+            <h2 class="dash-section-title">
+                <span class="dash-section-icon">◆</span> Módulos
+            </h2>
+            {% if modules %}
+            <div class="dash-modules">
+                {% for module in modules %}
+                <div class="dash-module-card">
+                    <div class="dash-module-header">
+                        <span class="dash-module-icon">📁</span>
+                        <h3 class="dash-module-title">{{ module.title }}</h3>
+                        <span class="dash-module-count">{{ module.chapters|length }}</span>
+                    </div>
+                    <ul class="dash-module-chapters">
+                        {% for chapter in module.chapters %}
+                        <li><a href="/docs/{{ chapter.doc_id }}" data-doc-link="1">{{ chapter.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="dash-empty">No hay módulos disponibles. Añade módulos a tu doc root.</p>
+            {% endif %}
+        </section>
     </div>
-    {% endif %}
 </div>
+
+<script>
+(function() {
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // Recently viewed from localStorage
+    var recents = [];
+    try { recents = JSON.parse(localStorage.getItem('pgxdocs-recents') || '[]'); } catch {}
+    if (recents.length) {
+        var rvSection = document.getElementById('recently-viewed-section');
+        var rvCards = document.getElementById('recently-viewed-cards');
+        rvSection.style.display = '';
+        rvCards.innerHTML = recents.map(function(r) {
+            return '<a class="dash-card" href="/docs/' + r.doc_id + '" data-doc-link="1">'
+                + '<div class="dash-card-title">' + escHtml(r.title) + '</div>'
+                + '<div class="dash-card-meta">' + escHtml(r.module_title || '') + '</div>'
+                + '</a>';
+        }).join('');
+    }
+
+    // Bookmarks from localStorage
+    var bms = [];
+    try { bms = JSON.parse(localStorage.getItem('pgxdocs-bookmarks') || '[]'); } catch {}
+    if (bms.length) {
+        var bmSection = document.getElementById('dash-bookmarks-section');
+        var bmCards = document.getElementById('dash-bookmarks-cards');
+        bmSection.style.display = '';
+        bmCards.innerHTML = bms.map(function(b) {
+            return '<a class="dash-card dash-card-bookmark" href="/docs/' + b.doc_id + '" data-doc-link="1">'
+                + '<div class="dash-card-title">' + escHtml(b.title) + '</div>'
+                + '</a>';
+        }).join('');
+    }
+})();
+</script>
 {% endblock %}

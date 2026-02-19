@@ -45,7 +45,9 @@
     <div class="search-results">
         {% if results %}
             {% for r in results %}
-            <a href="/docs/{{ r.doc_id }}" class="search-result-card">
+            <a href="/docs/{{ r.doc_id }}"
+               class="search-result-card"
+               data-doc-link="1">
                 <div class="result-title">
                     {{ r.title }}
                     <span class="result-module-badge">{{ r.module_id }}</span>
