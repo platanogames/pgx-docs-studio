@@ -1,31 +1,51 @@
 # PGX Docs Studio
 
-Local-first documentation viewer for technical teams, with diagrams, full-text search, and a desktop launcher.
+Local-first documentation viewer for Unreal Engine projects. Converts Markdown docs into a fast, well-formatted reading experience with syntax highlighting, diagrams, full-text search, and a keyboard-driven interface.
 
-[![CI](https://github.com/<your-user>/<your-repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-user>/<your-repo>/actions/workflows/ci.yml)
+[![CI](https://github.com/platanogames/pgx-docs-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/platanogames/pgx-docs-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 
 ## Why This Exists
 
-PGX Docs Studio is designed for teams that need an offline-friendly, visual documentation portal that is fast to navigate and easy to maintain. It combines markdown docs, a module/chapter structure, cross-linking, diagrams, and search in one local app.
+When working on large Unreal Engine projects with LLM-generated documentation, you end up with a lot of Markdown files that are hard to navigate. PGX Docs Studio provides a local web app that renders those docs beautifully — with syntax highlighting for C++/Blueprint code, cross-references between chapters, Mermaid diagrams, and instant full-text search. No cloud required.
 
-## Key Features
+## Features
 
-- `Search`: SQLite FTS5 full-text search across docs.
-- `Diagrams`: `pgxgraph` fenced blocks rendered as visual graph output.
-- `Cross-links`: `[[Doc:module/chapter]]` style references.
-- `Live reload`: Watches documentation changes and reindexes automatically.
-- `Desktop launcher`: Tkinter launcher to run the server quickly with presets.
+### Reading Experience
+- **Syntax highlighting** — C++, Blueprint, Python, HLSL and more (server-side via Pygments)
+- **Mermaid diagrams** — fenced ` ```mermaid ` blocks rendered client-side
+- **PGX diagram graphs** — `pgxgraph` fenced blocks for dependency graphs
+- **Reading preferences** — font size, line width, font family (persisted)
+- **Focus / Zen mode** — hides sidebar and TOC, `F` to toggle
+- **Print / PDF export** — `@media print` optimised layout
+
+### Navigation
+- **Quick Switcher** (`Ctrl+P`) — instant fuzzy document search
+- **TOC scroll tracking** — active heading highlighted as you scroll
+- **Bookmarks** — star any document, persisted in localStorage
+- **Dashboard home** — recently modified docs, recently viewed, bookmarks, module overview
+
+### Content
+- **YAML frontmatter** — status badges (`draft`, `wip`, `stable`, `deprecated`) and tags
+- **Cross-references** — `[[Doc:module/chapter]]`, `[[UE:ClassName]]`, `[[UAPI:Symbol]]`
+- **Personal annotations** — per-heading notes stored locally (pencil button on hover)
+- **Copy code button** — one-click copy with language label on every code block
+- **Live reload** — file watcher reindexes changed docs automatically
+
+### Search
+- SQLite FTS5 full-text search across all documents
+- Filter by module
+- Results page with highlighted excerpts
 
 ## Quick Start
 
 ### Prerequisites
 
 - Python 3.11+
-- Graphviz installed in your system path (for diagram rendering)
+- Graphviz (for `pgxgraph` diagram rendering, optional)
 
-### Installation
+### Install
 
 ```bash
 pip install -e ".[dev]"
@@ -37,19 +57,41 @@ pip install -e ".[dev]"
 python run.py
 ```
 
-The launcher starts the FastAPI server and opens the docs in your browser.
+Opens the local server at `http://127.0.0.1:8000` and launches the browser.
 
 ## Documentation Syntax
 
-### Cross-reference
+### Frontmatter
 
-```md
-[[Doc:core/intro]]
-[[Doc:core/intro#anchors]]
-[[Url:https://example.com]]
+```yaml
+---
+status: draft          # draft | wip | stable | deprecated
+tags: [unreal, c++]
+title: Custom Title    # optional, overrides H1
+---
 ```
 
-### Diagram block
+### Cross-references
+
+```md
+[[Doc:core/intro]]              # internal link
+[[Doc:core/intro#section]]      # with anchor
+[[UE:AActor]]                   # Unreal Engine docs
+[[UAPI:Runtime/Engine/AActor]]  # UE API reference
+[[Url:https://example.com]]     # external link
+```
+
+### Mermaid diagram
+
+````md
+```mermaid
+graph TD
+    Player --> Inventory
+    Inventory --> ItemDatabase
+```
+````
+
+### PGX dependency graph
 
 ````md
 ```pgxgraph
@@ -61,23 +103,17 @@ Inventory --> ItemDatabase
 ## Project Structure
 
 ```text
-app/                    # FastAPI app, services, templates, static files
-Docs/PGX/               # Source documentation content (manifests + markdown)
-Docs/dev/               # Technical/developer docs
-Docs/assets/            # README visual assets (screenshots, gifs)
+app/                    # FastAPI app
+  services/             # loader, renderer, search, watcher, registry, cache
+  templates/            # Jinja2 HTML templates
+  static/css/           # Stylesheet
+  models/               # Data models
+Docs/PGX/               # Your documentation content (manifests + markdown)
+Docs/dev/               # Developer/architecture docs
 tests/                  # Pytest suite
-.github/workflows/      # CI automation
-launcher.py             # Desktop launcher
-run.py                  # Launcher entrypoint
+launcher.py             # Desktop Tkinter launcher
+run.py                  # Server entrypoint
 ```
-
-## Gallery
-
-Add screenshots and gifs in `Docs/assets/`, then reference them here:
-
-- `Docs/assets/home.png` (home screen)
-- `Docs/assets/doc-view.png` (document view)
-- `Docs/assets/search.png` (search results)
 
 ## Development
 
@@ -88,4 +124,4 @@ pytest
 
 ## License
 
-MIT. See `LICENSE`.
+MIT — see [LICENSE](LICENSE).

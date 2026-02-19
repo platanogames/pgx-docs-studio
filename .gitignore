@@ -31,3 +31,7 @@ nul
 # Env
 .env
 .env.*
+
+# Local-only docs / session artifacts
+MISSION_*.md
+CHANGELOG_IMPLEMENTACION.md
