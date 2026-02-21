@@ -14,6 +14,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from app.launcher_config import LauncherConfig, PresetProfile
+from app.paths import APP_DIR, CONFIG_DIR, IS_FROZEN
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,12 +25,10 @@ log = logging.getLogger("pgxdocs.launcher")
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-PROJECT_ROOT = Path(__file__).resolve().parent
-CONFIG_DIR = PROJECT_ROOT / ".pgxdocs"
 CONFIG_PATH = CONFIG_DIR / "launcher_config.json"
-ENV_PATH = PROJECT_ROOT / ".env"
-PYTHON_EXE = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
-UVICORN_EXE = PROJECT_ROOT / ".venv" / "Scripts" / "uvicorn.exe"
+ENV_PATH = APP_DIR / ".env"
+PYTHON_EXE = APP_DIR / ".venv" / "Scripts" / "python.exe"
+UVICORN_EXE = APP_DIR / ".venv" / "Scripts" / "uvicorn.exe"
 
 # ---------------------------------------------------------------------------
 # Theme colors (matching the web app)
@@ -125,6 +124,85 @@ def open_in_browser(url: str, browser_choice: str, browsers: list[tuple[str, str
 
 
 # ---------------------------------------------------------------------------
+# In-process uvicorn server (frozen mode)
+# ---------------------------------------------------------------------------
+
+
+class _InProcessUvicornServer:
+    """Wraps uvicorn.Server to run without installing signal handlers."""
+
+    def __init__(self, config) -> None:
+        import uvicorn
+
+        self._server = uvicorn.Server(config)
+        self._server.install_signal_handlers = lambda: None  # type: ignore[assignment]
+
+    @property
+    def should_exit(self) -> bool:
+        return self._server.should_exit
+
+    @should_exit.setter
+    def should_exit(self, value: bool) -> None:
+        self._server.should_exit = value
+
+    def run(self) -> None:
+        self._server.run()
+
+
+class _ServerThread(threading.Thread):
+    """Daemon thread: imports app, builds services, and runs uvicorn."""
+
+    def __init__(self, host: str, port: int) -> None:
+        super().__init__(daemon=True)
+        self.host = host
+        self.port = port
+        self._server: _InProcessUvicornServer | None = None
+        self.error: Exception | None = None
+
+    def run(self) -> None:
+        try:
+            import uvicorn
+
+            from app.config import reload_settings
+
+            reload_settings()
+
+            from app.main import app as asgi_app
+
+            config = uvicorn.Config(
+                asgi_app,
+                host=self.host,
+                port=self.port,
+                log_level="info",
+            )
+            self._server = _InProcessUvicornServer(config)
+            self._server.run()
+        except Exception as exc:
+            self.error = exc
+            log.error("Server thread crashed: %s", exc, exc_info=True)
+
+    def request_stop(self) -> None:
+        if self._server:
+            self._server.should_exit = True
+
+
+class _TkLogHandler(logging.Handler):
+    """Logging handler that forwards records to the Tkinter log panel."""
+
+    def __init__(self, app: LauncherApp) -> None:
+        super().__init__()
+        self._app = app
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = self.format(record) + "\n"
+            tag = "error" if record.levelno >= logging.ERROR else "info"
+            self._app.after(0, self._app._log_append, msg, tag)
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------------------
 # Main Window
 # ---------------------------------------------------------------------------
 
@@ -146,11 +224,15 @@ class LauncherApp(tk.Tk):
         self._browsers = detect_browsers()
         self._browser_names = ["Default"] + [name for name, _ in self._browsers]
         self._server_proc: subprocess.Popen | None = None
+        self._server_thread: _ServerThread | None = None
         self._log_thread: threading.Thread | None = None
         self._health_thread: threading.Thread | None = None
         self._running = False
         self._tray_icon = None
         self._tray_available = _load_tray_deps()
+
+        # Write .env early (before app.main can be imported by in-process uvicorn)
+        self._config.write_env(ENV_PATH)
 
         # Build UI
         self._build_styles()
@@ -591,23 +673,71 @@ class LauncherApp(tk.Tk):
     def _restart_server(self) -> None:
         """Stop and start the server with updated config."""
         self._stop_server()
-        self.after(500, self._start_server)
+        # Wait for stop to finish before starting again
+        self._poll_restart()
+
+    def _poll_restart(self) -> None:
+        """Wait until the old server is fully stopped, then start a new one."""
+        if self._server_thread and self._server_thread.is_alive():
+            self.after(150, self._poll_restart)
+            return
+        if self._running:
+            # _stop_server polling hasn't finished yet
+            self.after(150, self._poll_restart)
+            return
+        self.after(200, self._start_server)
 
     def _start_server(self) -> None:
         self._save_ui_to_preset()
         preset = self._config.active
 
-        # Write .env
+        # Write .env so the server picks up launcher settings
         self._config.write_env(ENV_PATH)
 
         host = preset.host
-        port = str(preset.port)
+        port = preset.port
 
-        # Choose executable
+        if IS_FROZEN:
+            self._start_server_inprocess(host, port)
+        else:
+            self._start_server_subprocess(host, port)
+
+        self._running = True
+        self._update_status(True)
+
+        # Health check thread
+        self._health_thread = threading.Thread(target=self._health_polling, daemon=True)
+        self._health_thread.start()
+
+        # Open browser after brief delay
+        url = f"http://{host}:{port}"
+        self.after(2500, lambda: self._open_browser(url))
+
+    def _start_server_inprocess(self, host: str, port: int) -> None:
+        """Start uvicorn in-process (frozen / .exe mode).
+
+        All heavy work (import app.main, scan docs, build index) runs
+        in the server thread so the Tkinter UI never freezes.
+        """
+        self._log_append(f"Iniciando servidor in-process ({host}:{port})...\n", "info")
+
+        # Attach log handler BEFORE starting the thread so early logs show up
+        handler = _TkLogHandler(self)
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(name)s] %(levelname)s: %(message)s"))
+        for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access", "pgxdocs"):
+            logging.getLogger(logger_name).addHandler(handler)
+
+        self._server_thread = _ServerThread(host, port)
+        self._server_thread.start()
+
+    def _start_server_subprocess(self, host: str, port: int) -> None:
+        """Start uvicorn as a subprocess (dev mode)."""
+        port_str = str(port)
+
         if UVICORN_EXE.is_file():
-            cmd = [str(UVICORN_EXE), "app.main:app", "--host", host, "--port", port]
+            cmd = [str(UVICORN_EXE), "app.main:app", "--host", host, "--port", port_str]
         elif PYTHON_EXE.is_file():
-            cmd = [str(PYTHON_EXE), "-m", "uvicorn", "app.main:app", "--host", host, "--port", port]
+            cmd = [str(PYTHON_EXE), "-m", "uvicorn", "app.main:app", "--host", host, "--port", port_str]
         else:
             self._log_append("ERROR: No se encontr\u00f3 el entorno virtual (.venv)\n", "error")
             return
@@ -622,7 +752,7 @@ class LauncherApp(tk.Tk):
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                cwd=str(PROJECT_ROOT),
+                cwd=str(APP_DIR),
                 creationflags=creation_flags,
                 encoding="utf-8",
                 errors="replace",
@@ -631,22 +761,20 @@ class LauncherApp(tk.Tk):
             self._log_append(f"ERROR al iniciar: {exc}\n", "error")
             return
 
-        self._running = True
-        self._update_status(True)
-
         # Log reader thread
         self._log_thread = threading.Thread(target=self._read_server_output, daemon=True)
         self._log_thread.start()
 
-        # Health check thread
-        self._health_thread = threading.Thread(target=self._health_polling, daemon=True)
-        self._health_thread.start()
-
-        # Open browser after brief delay
-        url = f"http://{host}:{port}"
-        self.after(2500, lambda: self._open_browser(url))
-
     def _stop_server(self) -> None:
+        # Stop in-process server (non-blocking)
+        if self._server_thread:
+            self._log_append("Deteniendo servidor in-process...\n", "info")
+            self._server_thread.request_stop()
+            # Poll until the thread finishes — never blocks the UI
+            self._poll_server_stop()
+            return
+
+        # Stop subprocess server (fast — terminate is near-instant on Windows)
         if self._server_proc:
             self._log_append("Deteniendo servidor...\n", "info")
             try:
@@ -658,6 +786,17 @@ class LauncherApp(tk.Tk):
                 pass
             self._server_proc = None
 
+        self._running = False
+        self._update_status(False)
+        self._log_append("Servidor detenido.\n", "info")
+
+    def _poll_server_stop(self) -> None:
+        """Non-blocking poll: wait for the server thread to finish."""
+        if self._server_thread and self._server_thread.is_alive():
+            self.after(150, self._poll_server_stop)
+            return
+        # Thread finished
+        self._server_thread = None
         self._running = False
         self._update_status(False)
         self._log_append("Servidor detenido.\n", "info")

@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
+from app.paths import STATIC_DIR, TEMPLATES_DIR
 from app.services.diagrams import DiagramRenderer
 from app.services.loader import DocLoader
 from app.services.registry import DocRegistry
@@ -60,11 +61,9 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title=settings.app_title, version=settings.app_version, lifespan=lifespan)
 
 # Static files
-STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # Templates
-TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 # ---------------------------------------------------------------------------

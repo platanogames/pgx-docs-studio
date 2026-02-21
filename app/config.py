@@ -3,6 +3,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
+from app.paths import APP_DIR
+
 
 def _read_app_version() -> str:
     try:
@@ -36,7 +38,7 @@ class Settings(BaseSettings):
 
     @property
     def project_root(self) -> Path:
-        return Path(__file__).resolve().parent.parent
+        return APP_DIR
 
     @property
     def resolved_doc_roots(self) -> list[Path]:
@@ -56,7 +58,13 @@ class Settings(BaseSettings):
         p.mkdir(parents=True, exist_ok=True)
         return p.resolve()
 
-    model_config = {"env_prefix": "PGXDOCS_", "env_file": ".env"}
+    model_config = {"env_prefix": "PGXDOCS_", "env_file": str(APP_DIR / ".env")}
 
 
 settings = Settings()
+
+
+def reload_settings() -> None:
+    """Re-read settings from env/file. Call after writing a new .env."""
+    global settings
+    settings = Settings()

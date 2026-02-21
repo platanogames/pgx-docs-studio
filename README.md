@@ -3,6 +3,7 @@
 Local-first documentation viewer for Unreal Engine projects. Converts Markdown docs into a fast, well-formatted reading experience with syntax highlighting, diagrams, full-text search, and a keyboard-driven interface.
 
 [![CI](https://github.com/platanogames/pgx-docs-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/platanogames/pgx-docs-studio/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/platanogames/pgx-docs-studio?include_prereleases&label=release)](https://github.com/platanogames/pgx-docs-studio/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 
@@ -40,24 +41,35 @@ When working on large Unreal Engine projects with LLM-generated documentation, y
 
 ## Quick Start
 
-### Prerequisites
+### Option A — Download (no Python needed)
+
+1. Go to [**Releases**](https://github.com/platanogames/pgx-docs-studio/releases) and download the latest `.zip`
+2. Extract anywhere on your machine
+3. Place your `Docs/PGX/` folder next to the executable (or configure paths in the launcher)
+4. Run **`PGXDocsStudio.exe`**
+
+> The launcher opens a Tkinter GUI where you can configure doc roots, server port, and preferred browser. Click **"Abrir Documentacion"** and the docs open in your browser.
+
+### Option B — From source
+
+#### Prerequisites
 
 - Python 3.11+
 - Graphviz (for `pgxgraph` diagram rendering, optional)
 
-### Install
+#### Install
 
 ```bash
 pip install -e ".[dev]"
 ```
 
-### Run
+#### Run
 
 ```bash
 python run.py
 ```
 
-Opens the local server at `http://127.0.0.1:8000` and launches the browser.
+Opens the desktop launcher at `http://127.0.0.1:8080`.
 
 ## Documentation Syntax
 
@@ -121,6 +133,21 @@ run.py                  # Server entrypoint
 ruff check .
 pytest
 ```
+
+## Building the Distributable
+
+To package PGX Docs Studio as a standalone `.exe` (Windows):
+
+```bash
+build.bat
+```
+
+This will:
+1. Run the test suite (aborts on failure)
+2. Build with PyInstaller into `dist/PGXDocsStudio/`
+3. Copy `Docs/PGX/` into the dist folder
+
+The resulting `dist/PGXDocsStudio/` folder is fully self-contained — no Python installation required.
 
 ## License
 

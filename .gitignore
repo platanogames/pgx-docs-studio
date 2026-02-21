@@ -32,6 +32,11 @@ nul
 .env
 .env.*
 
+# PyInstaller
+*.spec.bak
+pgxdocs_crash.log
+
 # Local-only docs / session artifacts
 MISSION_*.md
 CHANGELOG_IMPLEMENTACION.md
+guia-preparar-exe-distribucion.md
