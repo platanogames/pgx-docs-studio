@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
-  { name = "PGX Docs Studio Contributors" }
+  { name = "Yavé Ramos Molina", email = "yave@platanogames.es" }
 ]
 dependencies = [
   "fastapi>=0.110.0",
