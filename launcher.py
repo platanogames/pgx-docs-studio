@@ -737,7 +737,16 @@ class LauncherApp(tk.Tk):
         if UVICORN_EXE.is_file():
             cmd = [str(UVICORN_EXE), "app.main:app", "--host", host, "--port", port_str]
         elif PYTHON_EXE.is_file():
-            cmd = [str(PYTHON_EXE), "-m", "uvicorn", "app.main:app", "--host", host, "--port", port_str]
+            cmd = [
+                str(PYTHON_EXE),
+                "-m",
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                host,
+                "--port",
+                port_str,
+            ]
         else:
             self._log_append("ERROR: No se encontr\u00f3 el entorno virtual (.venv)\n", "error")
             return

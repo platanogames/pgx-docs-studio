@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a focused improvement to the local documentation experience.
+title: "[Feature]: "
+labels: [enhancement, triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: local_first
+    attributes:
+      label: Project principles
+      options:
+        - label: The proposal preserves a usable local-first workflow.
+          required: true
