@@ -154,6 +154,12 @@ The resulting `dist/PGXDocsStudio/` folder is fully self-contained — no Python
 **Yavé Ramos Molina** — [PlatanoGames](https://www.platanogames.es/)
 Unreal Authorized Instructor | Senior Gameplay Systems Developer & Technical Artist
 
+## Project policies
+
+- [Contribution guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
