@@ -19,6 +19,7 @@ build/
 .idea/
 .vscode/
 .claude/
+.jarvis/
 *.swp
 *.swo
 
